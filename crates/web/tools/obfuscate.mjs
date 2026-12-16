@@ -15,6 +15,7 @@
 // shrunk by wasm-opt; this hook covers everything readable beside it.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -44,6 +45,7 @@ const OBFUSCATOR_OPTIONS = {
 };
 
 let processed = 0;
+const rewritten = [];
 
 for (const file of readdirSync(dist)) {
   if (!file.endsWith(".js")) continue;
@@ -60,6 +62,7 @@ for (const file of readdirSync(dist)) {
     : JavaScriptObfuscator.obfuscate(source, OBFUSCATOR_OPTIONS).getObfuscatedCode();
 
   writeFileSync(path, hardened);
+  rewritten.push({ file, code: hardened });
   processed += 1;
   console.log(`obfuscated ${file} (${source.length} -> ${hardened.length} bytes)`);
 }
@@ -74,11 +77,27 @@ if (processed === 0) {
 // hosting the script is dead weight that spams the console with
 // WebSocket errors, so strip it from the built index.html.
 const indexPath = join(dist, "index.html");
-const html = readFileSync(indexPath, "utf8");
+let html = readFileSync(indexPath, "utf8");
 const liveReload = /<script>"use strict";[\s\S]*?<\/script>/.exec(html);
 if (liveReload && liveReload[0].includes("__TRUNK_ADDRESS__")) {
-  writeFileSync(indexPath, html.replace(liveReload[0], ""));
   console.log(
     `stripped trunk live-reload script (${liveReload[0].length} bytes) from index.html`
   );
+  html = html.replace(liveReload[0], "");
 }
+
+// Trunk stamps asset links with SRI digests computed at build time —
+// before this hook rewrites the JavaScript. Re-stamp the digests so the
+// browser does not block the modified files on integrity mismatch.
+for (const { file, code } of rewritten) {
+  const digest = createHash("sha384").update(code).digest("base64");
+  const link = new RegExp(
+    `(<link[^>]*href="\\.?/?${file.replace(/\./g, "\\.")}"[^>]*integrity=")sha384-[^"]*(")`
+  );
+  if (link.test(html)) {
+    html = html.replace(link, `$1sha384-${digest}$2`);
+    console.log(`re-stamped integrity digest for ${file}`);
+  }
+}
+
+writeFileSync(indexPath, html);
