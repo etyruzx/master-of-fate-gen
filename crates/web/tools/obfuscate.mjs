@@ -1,6 +1,7 @@
 // Post-build obfuscation for the website edition.
 //
-// Trunk calls this hook after the distribution is assembled. It hardens
+// Run this after `trunk build --release` (never via Trunk.toml hooks —
+// those fire before the distribution is written). It hardens
 // the two pieces of JavaScript the site ships:
 //
 //   1. dist/app.js          — the page's own logic: obfuscated with
@@ -65,4 +66,19 @@ for (const file of readdirSync(dist)) {
 
 if (processed === 0) {
   console.warn("obfuscate hook: no JavaScript found in dist/");
+}
+
+// Trunk injects its live-reload client into every build — including
+// release builds — with {{__TRUNK_ADDRESS__}} placeholders that are only
+// substituted when the page is served by `trunk serve`. On static
+// hosting the script is dead weight that spams the console with
+// WebSocket errors, so strip it from the built index.html.
+const indexPath = join(dist, "index.html");
+const html = readFileSync(indexPath, "utf8");
+const liveReload = /<script>"use strict";[\s\S]*?<\/script>/.exec(html);
+if (liveReload && liveReload[0].includes("__TRUNK_ADDRESS__")) {
+  writeFileSync(indexPath, html.replace(liveReload[0], ""));
+  console.log(
+    `stripped trunk live-reload script (${liveReload[0].length} bytes) from index.html`
+  );
 }
