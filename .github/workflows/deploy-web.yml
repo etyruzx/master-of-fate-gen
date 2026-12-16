@@ -1,0 +1,67 @@
+# Builds the web edition (WASM site) and deploys it to GitHub Pages.
+#
+# The built artifacts — including the obfuscated app.js and the .wasm —
+# never touch git: they exist only in this workflow's Pages artifact.
+
+name: Deploy web edition to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "crates/core/**"
+      - "crates/web/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build and obfuscate
+        working-directory: crates/web
+        run: |
+          npm ci
+          trunk build --release
+          node tools/obfuscate.mjs
+          touch dist/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: crates/web/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
