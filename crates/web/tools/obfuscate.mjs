@@ -53,13 +53,14 @@ for (const file of readdirSync(dist)) {
   const path = join(dist, file);
   const source = readFileSync(path, "utf8");
 
-  // The page script carries no import/export statements, so it survives
-  // full obfuscation; the wasm-bindgen glue is an ES module and only
-  // tolerates minification.
+  // The page script carries no import/export statements, but the
+  // obfuscator's control-flow flattening and self-defending code can
+  // break runtime behavior (requestAnimationFrame, matchMedia, etc.).
+  // Use terser for both: it preserves semantics while still mangling names.
   const isGlue = file.includes("master-of-fate-web");
   const hardened = isGlue
     ? (await minify(source, { module: true, mangle: true, compress: true })).code
-    : JavaScriptObfuscator.obfuscate(source, OBFUSCATOR_OPTIONS).getObfuscatedCode();
+    : (await minify(source, { module: false, mangle: true, compress: true })).code;
 
   writeFileSync(path, hardened);
   rewritten.push({ file, code: hardened });
