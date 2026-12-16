@@ -33,7 +33,7 @@ const OBFUSCATOR_OPTIONS = {
   controlFlowFlatteningThreshold: 0.7,
   identifierNamesGenerator: "hexadecimal",
   renameGlobals: false,
-  selfDefending: true,
+  selfDefending: false,
   stringArray: true,
   stringArrayCallsTransform: true,
   stringArrayEncoding: ["base64"],
