@@ -1,0 +1,20 @@
+[package]
+name = "master-of-fate-web"
+version.workspace = true
+edition.workspace = true
+
+# The website edition: the shared core compiled to wasm, served as a
+# fully static site. Build with `trunk build --release`; the output in
+# `dist/` is deployable to any static host.
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+master-of-fate-core = { workspace = true }
+wasm-bindgen = "0.2"
+serde = { workspace = true }
+serde-wasm-bindgen = "0.6"
+
+# `rand`'s entropy source needs the `js` feature on wasm32-unknown-unknown.
+getrandom = { version = "0.2", features = ["js"] }

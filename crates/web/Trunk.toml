@@ -1,0 +1,12 @@
+# Trunk configuration for the website edition.
+#
+#   trunk serve          # live-reload dev server
+#   trunk build --release  # static site in dist/, deployable anywhere
+
+[build]
+target = "index.html"
+dist = "dist"
+
+[serve]
+port = 8765
+open = false

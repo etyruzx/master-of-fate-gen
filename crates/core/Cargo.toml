@@ -1,0 +1,13 @@
+[package]
+name = "master-of-fate-core"
+version.workspace = true
+edition.workspace = true
+
+# The generation engine: fate dimensions, intensity profiles, template
+# composition, and the curated lexicon. Pure logic — no UI, no I/O, no
+# native-only dependencies — so it compiles unchanged to wasm for the
+# website edition.
+
+[dependencies]
+serde = { workspace = true }
+rand = { workspace = true }

@@ -1,0 +1,53 @@
+[package]
+name = "master-of-fate"
+version.workspace = true
+edition.workspace = true
+
+# The desktop edition: a native application around the shared core.
+# Everything platform-bound lives here — the GPUI interface, the SQLite
+# ledger, and the dictionary-API enrichment — so the core stays wasm-ready.
+
+[lib]
+name = "master_of_fate"
+path = "src/lib.rs"
+
+[[bin]]
+name = "master-of-fate"
+path = "src/main.rs"
+
+[dependencies]
+master-of-fate-core = { workspace = true }
+
+# GPUI - UI Framework
+gpui = { git = "https://github.com/zed-industries/gpui", branch = "main" }
+gpui_platform = { git = "https://github.com/zed-industries/gpui", branch = "main" }
+
+# Async runtime
+tokio = { version = "1.38", features = ["full"] }
+
+# Serialization
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# HTTP client for dictionary API
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+
+# Random generation
+rand = { workspace = true }
+rand_chacha = { workspace = true }
+
+# Date/time
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID for unique identifiers
+uuid = { version = "1.7", features = ["v4", "serde", "fast-rng"] }
+
+# Error handling
+anyhow = { workspace = true }
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Embedded ledger
+rusqlite = { version = "0.44.0", features = ["bundled"] }

@@ -1,0 +1,410 @@
+/* Master of Fate — website edition.
+   A faithful mirror of the desktop edition's interface: the same palette
+   (theme.rs), the same geometry (main_view.rs, controls.rs, the panels),
+   and the same atmosphere (atmosphere.rs). */
+
+:root {
+  --background: #080709;
+  --background-secondary: #110c10;
+  --burgundy: #35101c;
+  --crimson: #8f1d32;
+  --antique-gold: #a88b58;
+  --primary-text: #d8d0cb;
+  --secondary-text: #777078;
+  /* gold_faint = antique gold at 40% alpha */
+  --gold-faint: rgba(168, 139, 88, 0.4);
+  /* crimson_veil = crimson at 20% alpha */
+  --crimson-veil: rgba(143, 29, 50, 0.2);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+.hidden { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--background);
+  color: var(--primary-text);
+  font-family: Georgia, "Times New Roman", serif;
+  overflow-x: hidden;
+}
+
+/* ------------------------------------------------------------ the hall */
+
+#root {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+/* ---------------------------------------------------------- atmosphere */
+
+#atmosphere {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The vignette drinks the light at the edges. */
+#vignette {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 180px 48px rgba(8, 7, 9, 0.6);
+}
+
+/* A burgundy glow rising from the floor. */
+#floor-glow {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 200px;
+  background: linear-gradient(to top, rgba(53, 16, 28, 0.5), rgba(53, 16, 28, 0));
+}
+
+/* The sigil: two rings, crossing hairlines, twelve marks, one heart. */
+#sigil {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+}
+.sigil-ring {
+  position: absolute;
+  border: 1px solid var(--gold-faint);
+  border-radius: 50%;
+}
+#sigil-ring-outer { left: 12px;  top: 12px;  width: 336px; height: 336px; opacity: 0.35; }
+#sigil-ring-inner { left: 66px;  top: 66px;  width: 228px; height: 228px; opacity: 0.22; }
+.sigil-hairline {
+  position: absolute;
+  background: var(--gold-faint);
+  opacity: 0.15;
+}
+#sigil-hairline-v { left: 179.5px; top: 0; width: 1px; height: 360px; }
+#sigil-hairline-h { left: 0; top: 179.5px; width: 360px; height: 1px; }
+.sigil-mark {
+  position: absolute;
+  width: 3px; height: 3px;
+  border-radius: 50%;
+  background: var(--antique-gold);
+  opacity: 0.45;
+}
+#sigil-heart {
+  position: absolute;
+  left: 178px; top: 178px;
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--crimson);
+  opacity: 0.5;
+}
+
+/* Drifting embers, choreographed by script with the engine's cast. */
+.ember {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+/* ------------------------------------------------- the inscription card */
+
+#inscription-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--background-secondary);
+  border: 1px solid var(--gold-faint);
+  padding: 44px 64px;
+  max-width: 720px;
+  width: 100%;
+}
+
+#card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ornament-rule {
+  height: 1px;
+  width: 64px;
+  background: var(--gold-faint);
+}
+
+#card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--antique-gold);
+  letter-spacing: 0.04em;
+}
+
+#inscription {
+  margin: 24px 0 18px;
+  max-width: 560px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+#inscription .emphasized {
+  color: var(--antique-gold);
+  font-weight: 600;
+}
+
+/* The char-by-char reveal, timed by custom properties set per glyph. */
+#inscription .glyph {
+  opacity: 0;
+  animation: glyph-reveal var(--reveal-step) linear both;
+  animation-delay: var(--reveal-delay);
+}
+@keyframes glyph-reveal { from { opacity: 0; } to { opacity: 1; } }
+
+#subtext {
+  font-size: 12px;
+  color: var(--secondary-text);
+  text-align: center;
+}
+
+/* ------------------------------------------------------ controls column */
+
+#controls {
+  margin-top: 20px;
+  width: 660px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 6px 14px;
+  background: transparent;
+  border: 1px solid var(--gold-faint);
+  color: var(--secondary-text);
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+.btn:hover { border-color: var(--antique-gold); }
+.btn.selected {
+  border-color: var(--crimson);
+  color: var(--antique-gold);
+}
+
+.btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* ------------------------------------------------------- fate sliders */
+
+.slider-column {
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  width: 100%;
+  justify-content: center;
+}
+
+.slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  max-width: 200px;
+}
+
+.slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--secondary-text);
+}
+.slider-head .pct { color: var(--antique-gold); }
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.step-btn {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gold-faint);
+  background: transparent;
+  color: var(--secondary-text);
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+}
+.step-btn:hover { border-color: var(--antique-gold); }
+
+.track {
+  flex: 1;
+  height: 4px;
+  background: var(--gold-faint);
+  overflow: hidden;
+  cursor: ns-resize;
+}
+.track .fill {
+  height: 100%;
+  background: var(--crimson);
+}
+
+/* ------------------------------------------------------------- panels */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.panel-header .ornament-rule { width: 48px; }
+.panel-title {
+  font-size: 13px;
+  color: var(--antique-gold);
+  letter-spacing: 0.06em;
+}
+
+.panel-footnote {
+  font-size: 10px;
+  color: var(--secondary-text);
+  text-align: center;
+}
+
+.scroll-list {
+  height: 360px;
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#lexicon-list { height: 300px; }
+
+/* The chronicle's rows. */
+.history-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--gold-faint);
+  padding: 6px 10px;
+}
+.history-row .sentence {
+  font-size: 12px;
+  color: var(--primary-text);
+}
+.history-row.favorite .sentence { color: var(--antique-gold); }
+.history-row .row-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.history-row .provenance {
+  font-size: 10px;
+  color: var(--secondary-text);
+}
+
+/* The lexicon's word of the day. */
+#wotd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--crimson);
+  padding: 10px 14px;
+  width: 100%;
+}
+#wotd .wotd-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#wotd .wotd-label { font-size: 10px; color: var(--secondary-text); letter-spacing: 0.06em; }
+#wotd .wotd-word { font-size: 16px; color: var(--antique-gold); }
+#wotd .wotd-pos { font-size: 10px; color: var(--secondary-text); }
+#wotd .wotd-definition { font-size: 11px; color: var(--primary-text); text-align: center; }
+#wotd .wotd-example { font-size: 10px; color: var(--secondary-text); text-align: center; }
+
+/* The lexicon's rows. */
+.lexicon-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--gold-faint);
+  padding: 6px 10px;
+}
+.lexicon-row.excluded {
+  border-color: var(--background-secondary);
+  opacity: 0.6;
+}
+.lexicon-row .row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lexicon-row .word {
+  font-size: 14px;
+  color: var(--antique-gold);
+}
+.lexicon-row.excluded .word {
+  color: var(--secondary-text);
+  text-decoration: line-through;
+}
+.lexicon-row .word-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--secondary-text);
+}
+.lexicon-row .definition {
+  font-size: 11px;
+  color: var(--primary-text);
+}
+.lexicon-row.excluded .definition { color: var(--secondary-text); }
+.lexicon-row .kin {
+  font-size: 10px;
+  color: var(--gold-faint);
+}
+
+#oracle-line {
+  font-size: 11px;
+  color: var(--primary-text);
+  text-align: center;
+  width: 100%;
+  padding: 0 14px;
+}
+
+@media (max-width: 700px) {
+  #inscription-card { padding: 28px 24px; }
+  .slider-column { flex-direction: column; align-items: stretch; }
+  .slider { max-width: none; }
+}
