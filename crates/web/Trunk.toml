@@ -1,7 +1,13 @@
 # Trunk configuration for the website edition.
 #
-#   trunk serve          # live-reload dev server
-#   trunk build --release  # static site in dist/, deployable anywhere
+#   trunk serve            # live-reload dev server (no obfuscation)
+#   trunk build --release  # static site in dist/
+#   node tools/obfuscate.mjs   # run AFTER the build (see note)
+#
+# NOTE: trunk post_build hooks run BEFORE the distribution is written to
+# dist/, so the JS obfuscation must be invoked explicitly after the build —
+# see tools/obfuscate.mjs. Its npm dependencies live beside this file
+# (`npm install` once in crates/web).
 
 [build]
 target = "index.html"
