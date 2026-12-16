@@ -94,13 +94,23 @@ for (const { file, code } of rewritten) {
   const digest = createHash("sha384").update(code).digest("base64");
   const integrityValue = `sha384-${digest}`;
 
-  // Handle <link> tags (CSS, wasm glue modulepreload)
+  // Handle <link> tags with existing integrity (CSS, wasm glue modulepreload)
   const link = new RegExp(
     `(<link[^>]*href="\\.?/?${file.replace(/\./g, "\\.")}"[^>]*integrity=")sha384-[^"]*(")`
   );
   if (link.test(html)) {
     html = html.replace(link, `$1${integrityValue}$2`);
     console.log(`re-stamped integrity digest for ${file} (link)`);
+  } else {
+    // Handle <link> tags WITHOUT integrity (modulepreload for wasm glue)
+    // Trunk adds integrity to modulepreload, but if it's missing we add it.
+    const linkNoIntegrity = new RegExp(
+      `(<link[^>]*rel="(modulepreload|preload)"[^>]*href="\\.?/?${file.replace(/\./g, "\\.")}"[^>]*)(?! integrity=")([^>]*>)`
+    );
+    if (linkNoIntegrity.test(html)) {
+      html = html.replace(linkNoIntegrity, `$1 integrity="${integrityValue}"$3`);
+      console.log(`stamped integrity digest for ${file} (link, no prior integrity)`);
+    }
   }
 
   // Handle <script> tags (app.js — copied via copy-file, no SRI added by trunk)
@@ -113,15 +123,22 @@ for (const { file, code } of rewritten) {
   }
 }
 
-// Trunk adds integrity to modulepreload/preload links, but browsers
-// ignore SRI on those (crbug.com/981419) — strip to silence the warning.
+// Trunk adds integrity to modulepreload/preload links for the .wasm binary,
+// but browsers ignore SRI on those (crbug.com/981419) — strip to silence the warning.
+// KEEP integrity on the wasm glue JS modulepreload (it's an ES module import).
+const wasmGlueFile = rewritten.find(r => r.file.includes("master-of-fate-web") && r.file.endsWith(".js"))?.file;
 const htmlBeforePreloadStrip = html;
 html = html.replace(
   /<link rel="(modulepreload|preload)"([^>]*) integrity="sha384-[^"]*"([^>]*)>/g,
-  '<link rel="$1"$2$3>'
+  (match, rel, before, after) => {
+    if (wasmGlueFile && match.includes(wasmGlueFile)) {
+      return match; // keep integrity on wasm glue modulepreload
+    }
+    return `<link rel="${rel}"${before}${after}>`;
+  }
 );
 if (html !== htmlBeforePreloadStrip) {
-  console.log("stripped integrity from modulepreload/preload links");
+  console.log("stripped integrity from modulepreload/preload links (wasm binary only)");
 }
 
 writeFileSync(indexPath, html);
