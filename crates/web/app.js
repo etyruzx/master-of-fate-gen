@@ -9,15 +9,30 @@
     });
 
     const $ = (id) => document.getElementById(id);
-    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
-    // React to runtime toggles of prefers-reduced-motion.
-    REDUCED.addEventListener("change", () => {
-      // The CSS media query handles most animations, but ember rAF loop
-      // reads REDUCED.matches directly each frame (line 181).
-      // Meteors check `reduced` at build time (line 278); a runtime
-      // toggle after boot would require a page reload for full effect,
-      // which is acceptable for this static site.
-    });
+    // The hall is alive by default; the Motion button stills it.
+    let motionChoice = null; // null = the default (alive); "alive" | "still"
+    let still = false;
+    let emberFrame = 0;
+    let runEmbers = () => {};
+    let meteorRand = null;
+
+    function applyMotion() {
+      still = motionChoice === "still";
+      document.documentElement.classList.toggle("still", still);
+      const button = $("btn-motion");
+      button.textContent = still ? "Motion: Still" : "Motion: Alive";
+      button.setAttribute("aria-pressed", String(!still));
+      runEmbers();
+      clearTimeout(meteorTimer);
+      if (still) {
+        // Stopped animations never fire `animationend`; clean up by hand.
+        for (const meteor of document.querySelectorAll(".meteor")) meteor.remove();
+        $("sigil").classList.remove("conjuring", "heart-echo");
+        document.body.classList.remove("hall-holding");
+      } else if (meteorRand) {
+        scheduleMeteor(meteorRand);
+      }
+    }
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const flash = (el, cls, ms) => {
       el.classList.add(cls);
@@ -182,23 +197,29 @@
         const x = x0 + (rite.cx - x0) * gather * 0.35;
         const y = y0 + (rite.cy - y0) * gather * 0.25;
         const alpha = clamp(Math.min(t / 0.15, (1 - t) / 0.30, 1) + gather * 0.15, 0, 1);
-        el.style.transform = `translate(${clamp(x, -0.1, 1.1) * 100}%, ${clamp(y, -0.1, 1.1) * 100}%)`;
+        // Viewport units: a percentage in translate() is relative to the
+        // ember's own few pixels, not to the hall.
+        el.style.transform = `translate(${clamp(x, -0.1, 1.1) * 100}vw, ${clamp(y, -0.1, 1.1) * 100}vh)`;
         el.style.opacity = clamp(alpha, 0, 1);
       };
-      if (REDUCED.matches) {
-        // A single frozen cast of the embers, mid-air.
-        for (const { el, spec } of embers) place(el, spec.phase % 1, spec.xBase, spec.sway, 0);
-        return;
-      }
       function frame(now) {
         const gather = rite.active ? Math.sin(Math.min((now - rite.t0) / 2400, 1) * Math.PI) : 0;
         for (const { el, spec } of embers) {
           const t = ((now / 1000) / spec.durationSecs + spec.phase) % 1;
           place(el, t, spec.xBase, spec.sway, gather);
         }
-        requestAnimationFrame(frame);
+        emberFrame = requestAnimationFrame(frame);
       }
-      requestAnimationFrame(frame);
+      runEmbers = () => {
+        cancelAnimationFrame(emberFrame);
+        if (still) {
+          // A single frozen cast of the embers, mid-air.
+          for (const { el, spec } of embers) place(el, spec.phase % 1, spec.xBase, spec.sway, 0);
+          return;
+        }
+        emberFrame = requestAnimationFrame(frame);
+      };
+      runEmbers();
     }
 
     function buildSigilMarks() {
@@ -247,7 +268,6 @@
 
     function buildCosmos() {
       const rand = seededRandom(COSMOS_SEED);
-      const reduced = REDUCED.matches;
       const lerp = (lo, hi) => lo + rand() * (hi - lo);
       const pickColor = (weights) => {
         let roll = rand();
@@ -282,7 +302,8 @@
         }
       }
 
-      if (!reduced) scheduleMeteor(rand);
+      meteorRand = rand;
+      if (!still) scheduleMeteor(rand);
     }
 
     function scheduleMeteor(rand) {
@@ -319,7 +340,7 @@
     const rite = { active: false, t0: 0, cx: 0.5, cy: 0.42 };
 
     function advanceWheel() {
-      if (REDUCED.matches) return;
+      if (still) return;
       const sigil = $("sigil");
       const wheel = $("sigil-wheel");
       if (sigil.classList.contains("conjuring")) return;
@@ -335,7 +356,7 @@
     }
 
     function heartEcho() {
-      if (REDUCED.matches) return;
+      if (still) return;
       const sigil = $("sigil");
       sigil.classList.remove("heart-echo");
       void sigil.offsetWidth;
@@ -987,7 +1008,7 @@
         ...settings,
         sentenceLength: settings?.sentenceLength,
       });
-      if (REDUCED.matches) {
+      if (still) {
         // A quiet rite: no staging, only the decree.
         const response = await responsePromise;
         generation += 1;
@@ -1030,7 +1051,7 @@
 
     // Mirrors `save_preferences`: the standing wishes survive the session.
     function savePrefs() {
-      save(PREFS_KEY, { intensity, currentStyle, settings, sound: soundOn });
+      save(PREFS_KEY, { intensity, currentStyle, settings, sound: soundOn, motion: motionChoice });
     }
 
     // ------------------------------------------------------------ boot
@@ -1049,6 +1070,13 @@
       // The bell's wish is remembered, but only honored at first touch.
       soundOn = prefs?.sound === true;
       wireBell();
+      motionChoice = prefs?.motion ?? null;
+      applyMotion();
+      $("btn-motion").addEventListener("click", () => {
+        motionChoice = still ? "alive" : "still";
+        applyMotion();
+        savePrefs();
+      });
 
       // Words banished in past sessions return to their exile.
       for (const word of load(EXCLUDED_KEY, [])) {

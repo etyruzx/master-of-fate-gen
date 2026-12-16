@@ -144,44 +144,41 @@ body {
 /* A hall at rest for those who still it: every standing motion is
    stilled, one-shot flourishes settle to their final frames, and the
    frozen casts (stars, embers, motes) remain as a still constellation. */
-@media (prefers-reduced-motion: reduce) {
-  .nebula-veil,
-  .star,
-  #stars-far,
-  #stars-mid,
-  #sigil-heart,
-  #sigil-ring-outer,
-  #floor-glow,
-  .wisp,
-  .mote,
-  .meteor,
-  #btn-generate.struck,
-  .btn.bound,
-  #inscription .glyph,
-  #inscription-card.conjuring #inscription,
-  #inscription-card.lit::before,
-  #sigil.conjuring #sigil-wheel,
-  #sigil.heart-echo #sigil-heart,
-  #subtext.subtext-change,
-  .panel:not(.hidden) .panel-header .ornament-rule {
-    animation: none !important;
-  }
-  /* Glyphs simply sit on the page: no rise, no burn, no gild sweep. */
-  #inscription .glyph { opacity: 1; top: 0; }
-  /* Panels appear instantly, no fade-in. */
-  .panel:not(.hidden) { animation: none !important; opacity: 1; }
-  .panel:not(.hidden) .panel-header .ornament-rule { animation: none !important; transform: none; }
-  /* All transitions disabled: veil, card border/halo/glow, hairlines, buttons, sliders. */
-  #dim-veil,
-  #inscription-card,
-  #inscription-card::before,
-  #card-glow,
-  .sigil-hairline,
-  .btn,
-  .step-btn {
-    transition: none !important;
-  }
-  body.hall-holding #dim-veil { transition: none; }
+/* `.still` is set on <html> by app.js: from the OS reduced-motion wish,
+   or from the page's own Motion button. The :root.still prefix outranks
+   the base rules further down, wherever they sit in the file. */
+:root.still .nebula-veil,
+:root.still .star,
+:root.still #stars-far,
+:root.still #stars-mid,
+:root.still #sigil-heart,
+:root.still #sigil-ring-outer,
+:root.still #floor-glow,
+:root.still .wisp,
+:root.still .mote,
+:root.still #btn-generate.struck,
+:root.still .btn.bound,
+:root.still #inscription .glyph,
+:root.still #inscription .emphasized .glyph,
+:root.still #inscription-card.conjuring #inscription,
+:root.still #inscription-card.lit::before,
+:root.still #sigil.conjuring #sigil-wheel,
+:root.still #sigil.heart-echo #sigil-heart,
+:root.still #subtext.subtext-change,
+:root.still .panel:not(.hidden),
+:root.still .panel:not(.hidden) .panel-header .ornament-rule {
+  animation: none !important;
+}
+/* Glyphs simply sit on the page: no rise, no burn, no gild sweep. */
+:root.still #inscription .glyph { opacity: 1; top: 0; }
+:root.still #dim-veil,
+:root.still #inscription-card,
+:root.still #inscription-card::before,
+:root.still #card-glow,
+:root.still .sigil-hairline,
+:root.still .btn,
+:root.still .step-btn {
+  transition: none !important;
 }
 
 /* A burgundy glow rising from the floor, breathing on a slow clock;
@@ -928,3 +925,56 @@ body.hall-holding #dim-veil {
   .slider-column { flex-direction: column; align-items: stretch; }
   .slider { max-width: none; }
 }
+
+/* ------------------------------------------------------------- polish */
+
+/* Quiet text, lifted until it can be read. */
+:root { --secondary-text: #a39aa1; }
+
+#controls { gap: 12px; }
+.pill-row { gap: 6px; }
+.btn {
+  font-size: 13px;
+  background: rgba(17, 12, 16, 0.72);
+  user-select: none;
+}
+
+/* The one act the hall is built around. */
+#btn-generate {
+  padding: 9px 30px;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: #e6d3a8;
+  border-color: var(--crimson);
+  background: linear-gradient(to bottom, #4a1423, #2a0c15);
+}
+#btn-generate:hover {
+  border-color: var(--antique-gold);
+  background: linear-gradient(to bottom, #5e1a2c, #35101c);
+}
+
+/* Larger dials, easier to strike. */
+.slider-head { font-size: 12px; }
+.step-btn { width: 22px; height: 22px; font-size: 14px; user-select: none; }
+.track { height: 6px; }
+
+/* The first letter burns bright, with no rule beneath it. */
+#inscription .initial {
+  border-bottom: none;
+  background-image: linear-gradient(100deg,
+    var(--crimson) 0%, #d8b979 40%, #fff0cc 58%, #d8b979 80%, #c2a164 100%);
+}
+
+/* The great wheel stands centred behind the hall. */
+#sigil {
+  left: calc(50% - 180px);
+  top: calc(50% - 180px);
+  transform: scale(2.3);
+}
+
+/* Veils and smoke that can be seen to move. */
+#veil-burgundy { animation-duration: 40s; }
+#veil-crimson  { animation-duration: 32s; }
+#wisp-low      { animation-duration: 26s; }
+#wisp-floor    { animation-duration: 34s; }
+#wisp-high     { animation-duration: 42s; }
