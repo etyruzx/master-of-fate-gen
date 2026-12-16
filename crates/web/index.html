@@ -11,16 +11,38 @@
   <div id="root">
     <!-- The atmosphere: a full-bleed veil painted beneath everything. -->
     <div id="atmosphere">
-      <div id="vignette"></div>
+      <!-- The vault: nebula veils and a turning firmament of fated stars. -->
+      <div id="nebula">
+        <div class="nebula-veil" id="veil-burgundy"></div>
+        <div class="nebula-veil" id="veil-crimson"></div>
+      </div>
+      <div id="stars">
+        <div class="star-layer" id="stars-far"></div>
+        <div class="star-layer" id="stars-mid"></div>
+        <div class="star-layer" id="stars-near"></div>
+      </div>
       <div id="floor-glow"></div>
+      <!-- Smoke keeping to the floor, thin as breath. -->
+      <div class="wisp" id="wisp-low"></div>
+      <div class="wisp" id="wisp-floor"></div>
+      <div class="wisp" id="wisp-high"></div>
       <div id="sigil">
-        <div class="sigil-ring" id="sigil-ring-outer"></div>
-        <div class="sigil-ring" id="sigil-ring-inner"></div>
+        <!-- The wheel turns thirty degrees with every decree and rests
+             where it stopped; the hairlines and the heart stand still. -->
+        <div id="sigil-wheel">
+          <div class="sigil-ring" id="sigil-ring-outer"></div>
+          <div class="sigil-ring" id="sigil-ring-inner"></div>
+        </div>
         <div class="sigil-hairline" id="sigil-hairline-v"></div>
         <div class="sigil-hairline" id="sigil-hairline-h"></div>
         <div id="sigil-heart"></div>
       </div>
       <div id="embers"></div>
+      <!-- Dust hanging in the candlelight. -->
+      <div id="motes"></div>
+      <!-- The hall holds its breath while a decree is being written. -->
+      <div id="dim-veil"></div>
+      <div id="vignette"></div>
     </div>
 
     <!-- The inscription. -->
@@ -31,7 +53,9 @@
         <div class="ornament-rule"></div>
       </div>
       <div id="inscription"></div>
-      <div id="subtext">Press Generate to consult the engine.</div>
+      <div id="subtext" aria-live="polite">Press Generate to consult the engine.</div>
+      <!-- The candle glow fed by the six dials; promoted for compositor-only animation. -->
+      <div id="card-glow"></div>
     </section>
 
     <!-- The controls: the dials, or one of the ledger's panels. -->
@@ -40,8 +64,9 @@
         <div class="btn-row" id="sentence-actions">
           <button class="btn selected" id="btn-generate">Generate</button>
           <button class="btn" id="btn-copy">Copy</button>
-          <button class="btn" id="btn-favorite">†</button>
-          <button class="btn selected" id="btn-style-any">Let the Fates decide</button>
+          <button class="btn" id="btn-favorite" aria-label="Bind this sentence into the grimoire" aria-pressed="false">†</button>
+          <button class="btn" id="btn-sound" aria-pressed="false" title="Let the hall sound">The Bell: Silent</button>
+          <button class="btn selected" id="btn-style-any" aria-pressed="true">Let the Fates decide</button>
         </div>
         <div class="pill-row" id="style-pills"></div>
         <div class="ornament-rule"></div>
@@ -49,9 +74,9 @@
         <div class="slider-column" id="dim-row-2"></div>
         <div class="pill-row" id="preset-pills"></div>
         <div class="btn-row" id="panel-pills">
-          <button class="btn" data-panel="history">History</button>
-          <button class="btn" data-panel="lexicon">Lexicon</button>
-          <button class="btn" data-panel="settings">Settings</button>
+          <button class="btn" data-panel="history" aria-controls="panel-history" aria-expanded="false">History</button>
+          <button class="btn" data-panel="lexicon" aria-controls="panel-lexicon" aria-expanded="false">Lexicon</button>
+          <button class="btn" data-panel="settings" aria-controls="panel-settings" aria-expanded="false">Settings</button>
         </div>
         <div class="panel-footnote">step the dials with − / + or the scroll wheel</div>
       </div>
@@ -63,7 +88,7 @@
           <div class="ornament-rule"></div>
           <button class="btn panel-close">Return to the dials</button>
         </div>
-        <div class="scroll-list" id="history-list"></div>
+        <div class="scroll-list" id="history-list" role="list" aria-label="History of generated sentences"></div>
         <div class="btn-row">
           <button class="btn" id="btn-export-txt">Export as Text</button>
           <button class="btn" id="btn-export-md">Export as Grimoire</button>
@@ -81,9 +106,9 @@
         </div>
         <div id="wotd"></div>
         <button class="btn" id="btn-consult">Consult the Oracle</button>
-        <div id="oracle-line" class="hidden"></div>
+        <div id="oracle-line" class="hidden" aria-live="polite"></div>
         <div class="pill-row" id="category-pills"></div>
-        <div class="scroll-list" id="lexicon-list"></div>
+        <div class="scroll-list" id="lexicon-list" role="list" aria-label="Curated lexicon entries"></div>
         <div class="panel-footnote" id="lexicon-footnote"></div>
       </div>
 

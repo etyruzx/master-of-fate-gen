@@ -9,6 +9,20 @@
     });
 
     const $ = (id) => document.getElementById(id);
+    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
+    // React to runtime toggles of prefers-reduced-motion.
+    REDUCED.addEventListener("change", () => {
+      // The CSS media query handles most animations, but ember rAF loop
+      // reads REDUCED.matches directly each frame (line 181).
+      // Meteors check `reduced` at build time (line 278); a runtime
+      // toggle after boot would require a page reload for full effect,
+      // which is acceptable for this static site.
+    });
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const flash = (el, cls, ms) => {
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), ms);
+    };
     const DIMENSIONS = [
       "fatalism", "defiance", "nihilism", "despair", "existentialism", "determinism",
     ];
@@ -46,7 +60,15 @@
 
     // --------------------------------------------------------- subtext
 
-    function setSubtext(message) { $("subtext").textContent = message; }
+    // Each new message is set down, not swapped: a small settle from below.
+    function setSubtext(message) {
+      const el = $("subtext");
+      if (el.textContent === message) return;
+      el.textContent = message;
+      el.classList.remove("subtext-change");
+      void el.offsetWidth;
+      el.classList.add("subtext-change");
+    }
 
     // ------------------------------------------------------ inscription
 
@@ -74,19 +96,19 @@
     }
 
     // Mirrors the reveal animation: a soft band of six characters at the
-    // reveal frontier fades in; the whole sweep takes
-    // clamp(charCount * 28ms, 700ms, 3200ms).
-    function renderInscription(tokens) {
-      const { text, segments } = inscriptionFromTokens(tokens);
+    // reveal frontier takes to the page; the whole sweep takes
+    // clamp(charCount * 28ms, 700ms, 3200ms). The first letter is gilded,
+    // the terminal mark is pressed in crimson one beat after the sweep.
+    // Returns the sweep's duration, so the rite can time its landing.
+    function renderInscriptionText(text, emphasizedRanges) {
       const total = text.length;
       const band = 6;
       const duration = Math.min(Math.max(total * 28, 700), 3200);
       const step = (band / (total + band)) * duration;
 
       const emphasizedAt = new Array(total).fill(false);
-      for (const segment of segments) {
-        if (!segment.emphasized) continue;
-        for (let i = segment.start; i < segment.end; i++) emphasizedAt[i] = true;
+      for (const [start, end] of emphasizedRanges) {
+        for (let i = start; i < end; i++) emphasizedAt[i] = true;
       }
 
       const host = $("inscription");
@@ -95,6 +117,7 @@
 
       let wordSpan = null;
       let charSpan = null;
+      let lastSpan = null;
       for (let position = 0; position < total; position++) {
         const ch = text[position];
         if (emphasizedAt[position]) {
@@ -112,10 +135,23 @@
           host.appendChild(charSpan);
         }
         charSpan.className = "glyph";
+        if (position === 0) charSpan.classList.add("initial");
         charSpan.textContent = ch;
         charSpan.style.setProperty("--reveal-delay", `${(position / (total + band)) * duration}ms`);
         charSpan.style.setProperty("--reveal-step", `${step}ms`);
+        if (position === total - 1) lastSpan = charSpan;
       }
+      if (lastSpan && /[.!?]/.test(text[total - 1] ?? "")) {
+        lastSpan.classList.add("seal");
+        lastSpan.style.setProperty("--reveal-delay", `${duration + 150}ms`);
+        lastSpan.style.setProperty("--reveal-step", "420ms");
+      }
+      return duration;
+    }
+
+    function renderInscription(tokens) {
+      const { text, segments } = inscriptionFromTokens(tokens);
+      renderInscriptionText(text, segments.filter((s) => s.emphasized).map((s) => [s.start, s.end]));
     }
 
     // ------------------------------------------------------ atmosphere
@@ -136,17 +172,29 @@
       });
 
       // Mirrors `ember_state`: rise from below the floor to above the
-      // ceiling, sway on a sine, fade in over 15%, out over 30%.
+      // ceiling, sway on a sine, fade in over 15%, out over 30%. While
+      // the rite gathers, each ember leans a little toward the card —
+      // drawn to the summons — and burns a touch brighter.
       const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+      const place = (el, t, xBase, sway, gather) => {
+        const y0 = 1.06 - 1.12 * t;
+        const x0 = xBase + sway * Math.sin(2 * Math.PI * t);
+        const x = x0 + (rite.cx - x0) * gather * 0.35;
+        const y = y0 + (rite.cy - y0) * gather * 0.25;
+        const alpha = clamp(Math.min(t / 0.15, (1 - t) / 0.30, 1) + gather * 0.15, 0, 1);
+        el.style.transform = `translate(${clamp(x, -0.1, 1.1) * 100}%, ${clamp(y, -0.1, 1.1) * 100}%)`;
+        el.style.opacity = clamp(alpha, 0, 1);
+      };
+      if (REDUCED.matches) {
+        // A single frozen cast of the embers, mid-air.
+        for (const { el, spec } of embers) place(el, spec.phase % 1, spec.xBase, spec.sway, 0);
+        return;
+      }
       function frame(now) {
+        const gather = rite.active ? Math.sin(Math.min((now - rite.t0) / 2400, 1) * Math.PI) : 0;
         for (const { el, spec } of embers) {
           const t = ((now / 1000) / spec.durationSecs + spec.phase) % 1;
-          const y = 1.06 - 1.12 * t;
-          const x = spec.xBase + spec.sway * Math.sin(2 * Math.PI * t);
-          const alpha = Math.min(t / 0.15, (1 - t) / 0.30, 1);
-          el.style.left = `${clamp(x, -0.1, 1.1) * 100}%`;
-          el.style.top = `${clamp(y, -0.1, 1.1) * 100}%`;
-          el.style.opacity = clamp(alpha, 0, 1);
+          place(el, t, spec.xBase, spec.sway, gather);
         }
         requestAnimationFrame(frame);
       }
@@ -154,7 +202,8 @@
     }
 
     function buildSigilMarks() {
-      const sigil = $("sigil");
+      // The marks ride the wheel, so they turn with it.
+      const wheel = $("sigil-wheel");
       const count = 12;
       const radius = (360 - 24) / 2;
       const center = 360 / 2;
@@ -166,15 +215,265 @@
         mark.className = "sigil-mark";
         mark.style.left = `${center + dx - 1.5}px`;
         mark.style.top = `${center + dy - 1.5}px`;
-        sigil.appendChild(mark);
+        wheel.appendChild(mark);
+      }
+    }
+
+    // The vault of heaven: a starfield generated from a fixed seed, in
+    // the same spirit as the engine's deterministic ember cast. Three
+    // depths — far parchment dust, mid gold, near burning points with a
+    // rare crimson omen — plus one thread of fate crossing the sky
+    // every so often. Stilled for those who prefer reduced motion.
+    const COSMOS_SEED = 0x5eedc05;
+    const STAR_COLORS = {
+      parchment: (a) => `rgba(216, 208, 203, ${a})`,
+      gold: (a) => `rgba(168, 139, 88, ${a})`,
+      crimson: (a) => `rgba(143, 29, 50, ${a})`,
+    };
+
+    function seededRandom(seed) {
+      let state = seed >>> 0;
+      return () => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+    }
+
+    const STAR_LAYERS = [
+      { id: "stars-far",  count: 110, size: [0.8, 1.4], alpha: [0.12, 0.40], twinkle: [3.0, 7.0], color: { parchment: 0.72, gold: 0.28, crimson: 0.0 } },
+      { id: "stars-mid",  count: 48,  size: [1.2, 2.0], alpha: [0.20, 0.55], twinkle: [2.5, 6.0], color: { parchment: 0.45, gold: 0.55, crimson: 0.0 } },
+      { id: "stars-near", count: 16,  size: [2.0, 3.2], alpha: [0.35, 0.85], twinkle: [2.0, 4.5], color: { parchment: 0.20, gold: 0.65, crimson: 0.15 } },
+    ];
+
+    function buildCosmos() {
+      const rand = seededRandom(COSMOS_SEED);
+      const reduced = REDUCED.matches;
+      const lerp = (lo, hi) => lo + rand() * (hi - lo);
+      const pickColor = (weights) => {
+        let roll = rand();
+        for (const [name, weight] of Object.entries(weights)) {
+          roll -= weight;
+          if (roll < 0) return STAR_COLORS[name];
+        }
+        return STAR_COLORS.parchment;
+      };
+
+      for (const layer of STAR_LAYERS) {
+        const host = $(layer.id);
+        for (let index = 0; index < layer.count; index++) {
+          const star = document.createElement("div");
+          star.className = "star";
+          const size = lerp(...layer.size);
+          const alpha = lerp(...layer.alpha);
+          star.style.width = `${size}px`;
+          star.style.height = `${size}px`;
+          star.style.left = `${rand() * 100}%`;
+          star.style.top = `${rand() * 100}%`;
+          star.style.background = pickColor(layer.color)(alpha);
+          star.style.opacity = `${alpha}`;
+          if (layer.id === "stars-near") {
+            star.style.boxShadow = `0 0 ${size * 3}px ${pickColor(layer.color)(alpha * 0.6)}`;
+          }
+          star.style.setProperty("--star-min", `${alpha * 0.3}`);
+          star.style.setProperty("--star-max", `${alpha}`);
+          star.style.setProperty("--twinkle-dur", `${lerp(...layer.twinkle)}s`);
+          star.style.setProperty("--twinkle-delay", `${rand() * 6}s`);
+          host.appendChild(star);
+        }
+      }
+
+      if (!reduced) scheduleMeteor(rand);
+    }
+
+    function scheduleMeteor(rand) {
+      meteorTimer = setTimeout(() => {
+        spawnMeteor(rand);
+        scheduleMeteor(rand);
+      }, 18000 + rand() * 22000);
+    }
+
+    function spawnMeteor(rand) {
+      const meteor = document.createElement("div");
+      meteor.className = "meteor";
+      meteor.style.left = `${15 + rand() * 70}%`;
+      meteor.style.top = `${2 + rand() * 28}%`;
+      meteor.style.setProperty("--meteor-angle", `${20 + rand() * 35}deg`);
+      meteor.style.setProperty("--meteor-dist", `${500 + rand() * 500}px`);
+      meteor.style.animation = `meteor-flight ${900 + rand() * 600}ms ease-out forwards`;
+      meteor.addEventListener("animationend", () => meteor.remove());
+      $("atmosphere").appendChild(meteor);
+    }
+
+    // --------------------------------------------------------- the rite
+
+    // One orchestrated ceremony per decree: the hall dims and holds its
+    // breath, light gathers behind the card, the wheel turns thirty
+    // degrees, the embers lean toward the summons, and the old
+    // inscription yields to the new one. `riteToken` guards every
+    // deferred step against a newer rite.
+    let riteInMotion = false;
+    let riteToken = 0;
+    let holdTimer = 0;
+    let meteorTimer = 0;
+    let wheelRest = 0;
+    const rite = { active: false, t0: 0, cx: 0.5, cy: 0.42 };
+
+    function advanceWheel() {
+      if (REDUCED.matches) return;
+      const sigil = $("sigil");
+      const wheel = $("sigil-wheel");
+      if (sigil.classList.contains("conjuring")) return;
+      sigil.classList.add("conjuring");
+      const onTurnEnd = (event) => {
+        if (event.animationName !== "wheel-turn") return;
+        wheel.removeEventListener("animationend", onTurnEnd);
+        wheelRest = (wheelRest + 30) % 360;
+        wheel.style.setProperty("--wheel-rest", `${wheelRest}deg`);
+        sigil.classList.remove("conjuring");
+      };
+      wheel.addEventListener("animationend", onTurnEnd);
+    }
+
+    function heartEcho() {
+      if (REDUCED.matches) return;
+      const sigil = $("sigil");
+      sigil.classList.remove("heart-echo");
+      void sigil.offsetWidth;
+      sigil.addEventListener("animationend", (event) => {
+        if (event.animationName === "heart-flare") sigil.classList.remove("heart-echo");
+      }, { once: true });
+      sigil.classList.add("heart-echo");
+    }
+
+    function tollNow() { heartEcho(); tollDecree(); }
+
+    // -------------------------------------------------------- the bell
+
+    // Sound is a gesture, never a fixture: the hall is silent until the
+    // visitor lights the bell, and even a remembered wish waits for the
+    // first touch before the audio context is created. The decree tolls
+    // once — a low bell struck at the moment the inscription lands.
+    let soundOn = false;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!soundOn) return null;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        return audioCtx;
+      } catch {
+        return null;
+      }
+    }
+
+    function tollDecree() {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== "running") return;
+      const t0 = ctx.currentTime;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, t0);
+      master.gain.exponentialRampToValueAtTime(0.06, t0 + 0.02);
+      master.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 1000;
+      lowpass.Q.value = 0.7;
+      lowpass.connect(master);
+      master.connect(ctx.destination);
+      // A struck bell: inharmonic partials, each dying at its own rate.
+      for (const [ratio, gain, decay] of [
+        [0.5, 0.6, 3.4], [1, 1.0, 2.6], [1.2, 0.28, 2.0],
+        [1.5, 0.2, 1.5], [2, 0.3, 1.1], [2.74, 0.1, 0.6],
+      ]) {
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = 82 * ratio;
+        const partial = ctx.createGain();
+        partial.gain.setValueAtTime(gain, t0);
+        partial.gain.exponentialRampToValueAtTime(0.0001, t0 + decay);
+        osc.connect(partial);
+        partial.connect(lowpass);
+        osc.start(t0);
+        osc.stop(t0 + decay + 0.1);
+      }
+    }
+
+    function tick(freq, gainValue, secs) {
+      const ctx = ensureAudio();
+      if (!ctx || ctx.state !== "running") return;
+      const t0 = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(gainValue, t0 + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + secs);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + secs + 0.05);
+    }
+
+    function wireBell() {
+      const button = $("btn-sound");
+      button.textContent = soundOn ? "The Bell: Tolled" : "The Bell: Silent";
+      button.setAttribute("aria-pressed", String(soundOn));
+      button.addEventListener("click", () => {
+        soundOn = !soundOn;
+        savePrefs();
+        button.textContent = soundOn ? "The Bell: Tolled" : "The Bell: Silent";
+        button.setAttribute("aria-pressed", String(soundOn));
+        if (soundOn) {
+          ensureAudio();
+          tick(880, 0.02, 0.25);
+        }
+      });
+      // A remembered wish for sound is honored at the first touch — the
+      // context is never created at boot, so autoplay is never fought.
+      document.addEventListener("pointerdown", () => { if (soundOn) ensureAudio(); }, { once: true });
+      document.addEventListener("keydown", () => { if (soundOn) ensureAudio(); }, { once: true });
+    }
+
+    // Cleanup on page unload: clear the meteor timeout chain.
+    addEventListener("beforeunload", () => {
+      if (meteorTimer) clearTimeout(meteorTimer);
+    });
+
+    // --------------------------------------------------- dust motes
+
+    // Dust hanging in the candlelight: sixteen motes drifting on the
+    // same warm updraft as the embers, cast from a fixed seed so the
+    // hall is always the same hall. Stilled for those who still it.
+    const MOTES_SEED = 0xd057e11;
+
+    function buildMotes() {
+      const rand = seededRandom(MOTES_SEED);
+      const host = $("motes");
+      for (let index = 0; index < 16; index++) {
+        const mote = document.createElement("div");
+        mote.className = "mote";
+        const size = 1 + rand() * 1.4;
+        const duration = 24 + rand() * 40;
+        mote.style.setProperty("--mote-size", `${size.toFixed(2)}px`);
+        mote.style.left = `${rand() * 100}%`;
+        mote.style.top = `${rand() * 100}%`;
+        mote.style.setProperty("--mote-color", rand() < 1 / 6 ? "rgb(168 139 88)" : "rgb(216 208 203)");
+        mote.style.setProperty("--mote-alpha", (0.12 + rand() * 0.22).toFixed(3));
+        mote.style.setProperty("--mote-dur", `${duration.toFixed(1)}s`);
+        mote.style.setProperty("--mote-dx", `${((rand() - 0.5) * 140).toFixed(0)}px`);
+        mote.style.setProperty("--mote-dy", `${(-90 + rand() * 130).toFixed(0)}px`);
+        mote.style.setProperty("--mote-delay", `${(-rand() * duration).toFixed(1)}s`);
+        host.appendChild(mote);
       }
     }
 
     // ---------------------------------------------------------- sliders
 
     // Mirrors `fate_slider`: label and percent above a four-pixel track
-    // with a crimson fill, stepped by the flanking − / + buttons or the
-    // scroll wheel, five hundredths at a time.
+    // with a crimson fill, stepped by the flanking − / + buttons, the
+    // scroll wheel, or keyboard (arrow keys, Home/End, PageUp/Down).
     function makeSlider(label, host, get, set) {
       const wrap = document.createElement("div");
       wrap.className = "slider";
@@ -191,11 +490,19 @@
       const minus = document.createElement("button");
       minus.className = "step-btn";
       minus.textContent = "−";
+      minus.setAttribute("aria-label", `Decrease ${label}`);
       const plus = document.createElement("button");
       plus.className = "step-btn";
       plus.textContent = "+";
+      plus.setAttribute("aria-label", `Increase ${label}`);
       const track = document.createElement("div");
       track.className = "track";
+      track.setAttribute("role", "slider");
+      track.setAttribute("aria-label", label);
+      track.setAttribute("aria-valuemin", "0");
+      track.setAttribute("aria-valuemax", "100");
+      track.setAttribute("aria-valuenow", "50");
+      track.setAttribute("tabindex", "0");
       const fill = document.createElement("div");
       fill.className = "fill";
       track.appendChild(fill);
@@ -203,7 +510,10 @@
       const render = () => {
         const value = Math.min(Math.max(get(), 0), 1);
         fill.style.width = `${value * 100}%`;
-        pct.textContent = `${Math.round(value * 100)}%`;
+        fill.style.setProperty("--fill-v", value.toFixed(3));
+        const pctValue = Math.round(value * 100);
+        pct.textContent = `${pctValue}%`;
+        track.setAttribute("aria-valuenow", String(pctValue));
       };
       const step = (delta) => { set(get() + delta); render(); };
 
@@ -213,12 +523,34 @@
         event.preventDefault();
         step(event.deltaY > 0 ? 0.05 : -0.05);
       }, { passive: false });
+      track.addEventListener("keydown", (event) => {
+        let delta = 0;
+        switch (event.key) {
+          case "ArrowRight": case "ArrowUp": delta = 0.05; break;
+          case "ArrowLeft": case "ArrowDown": delta = -0.05; break;
+          case "PageUp": delta = 0.1; break;
+          case "PageDown": delta = -0.1; break;
+          case "Home": set(0); render(); return;
+          case "End": set(1); render(); return;
+          default: return;
+        }
+        event.preventDefault();
+        step(delta);
+      });
 
       row.append(minus, track, plus);
       wrap.append(head, row);
       host.appendChild(wrap);
       render();
       return render;
+    }
+
+    // The six dials feed the hall: their mean intensity is cast as light —
+    // the floor's glow, the sigil's heart, the card's candle halo. Written
+    // only on user input; the registered property eases the change.
+    function renderHallLight() {
+      const mean = DIMENSIONS.reduce((sum, name) => sum + (intensity[name] ?? 0.5), 0) / DIMENSIONS.length;
+      document.documentElement.style.setProperty("--hall-intensity", mean.toFixed(3));
     }
 
     let dimRenders = [];
@@ -232,9 +564,11 @@
           (v) => {
             intensity[name] = Math.min(Math.max(v, 0), 1);
             savePrefs();
+            renderHallLight();
           },
         ),
       );
+      renderHallLight();
     }
 
     let dialRenders = [];
@@ -242,14 +576,14 @@
       const host = $("dial-row");
       host.replaceChildren();
       dialRenders = [
-        ["Literary Complexity", "literaryComplexity"],
-        ["Randomness", "randomness"],
-        ["Metaphor Appetite", "metaphoricalIntensity"],
-      ].map(([label, key]) =>
+        ["Literary Complexity", "literaryComplexity", 0.5],
+        ["Randomness", "randomness", 0.35],
+        ["Metaphor Appetite", "metaphoricalIntensity", 0.5],
+      ].map(([label, key, fallback]) =>
         makeSlider(
           label,
           host,
-          () => settings[key],
+          () => settings[key] ?? fallback,
           (v) => {
             settings[key] = Math.min(Math.max(v, 0), 1);
             savePrefs();
@@ -282,11 +616,17 @@
       for (const button of $("style-pills").children) {
         button.classList.toggle("selected", button.dataset.style === currentStyle);
       }
-      $("btn-style-any").classList.toggle("selected", currentStyle === null);
+      const anyBtn = $("btn-style-any");
+      anyBtn.classList.toggle("selected", currentStyle === null);
+      anyBtn.setAttribute("aria-pressed", currentStyle === null);
       for (const button of $("panel-pills").children) {
-        button.classList.toggle("selected", button.dataset.panel === activePanel);
+        const isActive = button.dataset.panel === activePanel;
+        button.classList.toggle("selected", isActive);
+        button.setAttribute("aria-expanded", isActive);
       }
-      $("btn-favorite").classList.toggle("selected", currentFavorite);
+      const favBtn = $("btn-favorite");
+      favBtn.classList.toggle("selected", currentFavorite);
+      favBtn.setAttribute("aria-pressed", currentFavorite);
     }
 
     function buildPresetPills() {
@@ -300,6 +640,7 @@
           intensity = { ...preset.intensity };
           dimRenders.forEach((render) => render());
           savePrefs();
+          renderHallLight();
         });
         host.appendChild(button);
       }
@@ -308,6 +649,7 @@
     // ------------------------------------------------------------ panels
 
     function setPanel(panel) {
+      const previousPanel = activePanel;
       activePanel = activePanel === panel ? null : panel;
       for (const id of ["dials", "panel-history", "panel-lexicon", "panel-settings"]) {
         $(id).classList.toggle("hidden", id !== (activePanel === null ? "dials" : `panel-${activePanel}`));
@@ -316,6 +658,14 @@
       if (activePanel === "history") renderHistory();
       if (activePanel === "lexicon") renderLexicon();
       if (activePanel === "settings") renderSettings();
+      // Move focus to the first focusable element in the opened panel,
+      // or back to the panel toggle if closing.
+      if (activePanel !== previousPanel) {
+        const target = activePanel
+          ? $(`panel-${activePanel}`).querySelector("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")
+          : $(`[data-panel="${previousPanel}"]`);
+        if (target) target.focus({ preventScroll: true });
+      }
     }
 
     // -------------------------------------------------------- the ledger
@@ -361,6 +711,11 @@
         favorite.textContent = "†";
         favorite.addEventListener("click", () => {
           record.favorite = !record.favorite;
+          if (record.favorite) {
+            flash(favorite, "bound", 950);
+            tick(392, 0.03, 0.35);
+            setTimeout(() => tick(587.3, 0.02, 0.3), 60);
+          }
           if (record.id === currentRecord) currentFavorite = record.favorite;
           save(HISTORY_KEY, history);
           renderHistory();
@@ -372,6 +727,8 @@
         copy.addEventListener("click", async () => {
           await navigator.clipboard.writeText(record.text);
           setSubtext("The remembered sentence has been carried to the clipboard.");
+          flash(copy, "sealed", 750);
+          tick(1320, 0.018, 0.07);
         });
         actions.append(favorite, copy);
         foot.append(provenance, actions);
@@ -615,24 +972,65 @@
 
     // ------------------------------------------------------ generation
 
+    // The rite of generation: strike the seal, let the hall dim and hold
+    // its breath while light gathers and the old inscription yields, then
+    // land the decree — heart flare, bell, and the reveal sweeping out —
+    // and finally let the vault brighten again on its own slow clock.
     async function generate() {
-      const response = await oracle.generate({
+      if (riteInMotion) return;
+      riteInMotion = true;
+      const token = ++riteToken;
+      ensureAudio();
+      const responsePromise = oracle.generate({
         style: currentStyle,
         intensity,
         ...settings,
         sentenceLength: settings?.sentenceLength,
       });
+      if (REDUCED.matches) {
+        // A quiet rite: no staging, only the decree.
+        const response = await responsePromise;
+        generation += 1;
+        renderInscription(response.tokens);
+        setSubtext(`${response.templateName} · ${response.style} · ${response.characterization}`);
+        recordGeneration(response);
+        flash($("btn-generate"), "struck", 520);
+        riteInMotion = false;
+        return;
+      }
+      // Read card geometry BEFORE any DOM mutations that trigger style flush.
+      const card = $("inscription-card");
+      const rect = card.getBoundingClientRect();
+      rite.cx = (rect.left + rect.width / 2) / innerWidth;
+      rite.cy = (rect.top + rect.height / 2) / innerHeight;
+      flash($("btn-generate"), "struck", 520);
+      rite.active = true;
+      rite.t0 = performance.now();
+      document.body.classList.add("hall-holding");
+      card.classList.add("conjuring", "lit");
+      advanceWheel();
+      const response = await Promise.all([responsePromise, wait(240)]).then(([r]) => r);
+      // The decree lands: cancel the yield and write the new glyphs in
+      // the same synchronous block, so nothing half-drawn is ever seen.
+      card.classList.remove("conjuring");
       generation += 1;
-      renderInscription(response.tokens);
+      const duration = renderInscription(response.tokens);
       setSubtext(`${response.templateName} · ${response.style} · ${response.characterization}`);
       recordGeneration(response);
+      riteInMotion = false;
+      setTimeout(() => { if (riteToken === token) tollNow(); }, 560);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (riteToken === token) document.body.classList.remove("hall-holding");
+      }, duration + 700);
+      setTimeout(() => { if (riteToken === token) card.classList.remove("lit"); }, 2600);
     }
 
     // ------------------------------------------------------ persistence
 
     // Mirrors `save_preferences`: the standing wishes survive the session.
     function savePrefs() {
-      save(PREFS_KEY, { intensity, currentStyle, settings });
+      save(PREFS_KEY, { intensity, currentStyle, settings, sound: soundOn });
     }
 
     // ------------------------------------------------------------ boot
@@ -648,6 +1046,9 @@
         settings = prefs.settings ?? null;
       }
       if (!settings) settings = oracle.settings();
+      // The bell's wish is remembered, but only honored at first touch.
+      soundOn = prefs?.sound === true;
+      wireBell();
 
       // Words banished in past sessions return to their exile.
       for (const word of load(EXCLUDED_KEY, [])) {
@@ -659,8 +1060,13 @@
         oracle.admit_word(word.word, word.pos, word.definition, word.example);
       }
 
+      buildCosmos();
       buildSigilMarks();
+      // The wheel rests where the ledger left it: one turn per decree.
+      wheelRest = (history.length % 12) * 30;
+      $("sigil-wheel").style.setProperty("--wheel-rest", `${wheelRest}deg`);
       buildEmbers();
+      buildMotes();
       buildDimensionSliders();
       buildStylePills();
       buildPresetPills();
@@ -668,15 +1074,24 @@
       buildCategoryPills();
       renderSettings();
 
-      $("inscription").style.fontSize = "30px";
-      $("inscription").textContent =
-        "I am not the master of fate. I am merely a fragment of its inevitable design.";
+      // The opening decree, written a beat after the hall assembles.
+      const bootGeneration = generation;
+      setTimeout(() => {
+        if (generation === bootGeneration) {
+          renderInscriptionText(
+            "I am not the master of fate. I am merely a fragment of its inevitable design.",
+            [[13, 27]],
+          );
+        }
+      }, 400);
 
       $("btn-generate").addEventListener("click", generate);
       $("btn-copy").addEventListener("click", async () => {
         const text = $("inscription").textContent;
         await navigator.clipboard.writeText(text);
         setSubtext("The sentence has been carried to the ledger of the clipboard.");
+        flash($("btn-copy"), "sealed", 750);
+        tick(1320, 0.018, 0.07);
       });
       $("btn-favorite").addEventListener("click", () => {
         currentFavorite = !currentFavorite;
@@ -686,6 +1101,12 @@
             record.favorite = currentFavorite;
             save(HISTORY_KEY, history);
           }
+        }
+        if (currentFavorite) {
+          flash($("btn-favorite"), "bound", 950);
+          heartEcho();
+          tick(392, 0.03, 0.35);
+          setTimeout(() => tick(587.3, 0.02, 0.3), 60);
         }
         setSubtext(currentFavorite
           ? "The sentence has been bound into the grimoire."

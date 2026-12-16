@@ -3,6 +3,16 @@
    (theme.rs), the same geometry (main_view.rs, controls.rs, the panels),
    and the same atmosphere (atmosphere.rs). */
 
+/* The hall's light, fed by the six dials: a registered custom property
+   so the change eases instead of snapping. Browsers without @property
+   skip the transition, and every usage carries a 0.5 fallback, so the
+   page is identical at rest either way. */
+@property --hall-intensity {
+  syntax: "<number>";
+  initial-value: 0.5;
+  inherits: true;
+}
+
 :root {
   --background: #080709;
   --background-secondary: #110c10;
@@ -15,6 +25,9 @@
   --gold-faint: rgba(168, 139, 88, 0.4);
   /* crimson_veil = crimson at 20% alpha */
   --crimson-veil: rgba(143, 29, 50, 0.2);
+  /* ink pressed into vellum: one shadow below, one highlight above */
+  --ink-press: 0 1px 1px rgba(0, 0, 0, 0.55);
+  transition: --hall-intensity 1.2s ease;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -58,12 +71,268 @@ body {
   box-shadow: inset 0 0 180px 48px rgba(8, 7, 9, 0.6);
 }
 
-/* A burgundy glow rising from the floor. */
+/* The vault of heaven: no blue burns here — the cosmos wears the
+   hall's own colors, burgundy veils over a firmament of gold. */
+#nebula {
+  position: absolute;
+  inset: 0;
+}
+.nebula-veil {
+  position: absolute;
+  border-radius: 50%;
+}
+#veil-burgundy {
+  left: -25%; bottom: -35%;
+  width: 95vmax; height: 65vmax;
+  background: radial-gradient(closest-side, rgba(53, 16, 28, 0.55), rgba(53, 16, 28, 0) 72%);
+  animation: veil-drift 150s ease-in-out infinite alternate;
+}
+#veil-crimson {
+  right: -30%; top: -40%;
+  width: 85vmax; height: 60vmax;
+  background: radial-gradient(closest-side, rgba(143, 29, 50, 0.16), rgba(143, 29, 50, 0) 70%);
+  animation: veil-drift 115s ease-in-out infinite alternate-reverse;
+}
+@keyframes veil-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to   { transform: translate3d(4%, -3%, 0) scale(1.09); }
+}
+
+/* Three depths of stars, drifting on the turning firmament. Each
+   layer is an oversized square so the rotation never shows an edge. */
+#stars {
+  position: absolute;
+  inset: 0;
+}
+.star-layer {
+  position: absolute;
+  left: calc(50% - 110vmax);
+  top: calc(50% - 110vmax);
+  width: 220vmax;
+  height: 220vmax;
+}
+#stars-far { animation: firmament 5400s linear infinite; }
+#stars-mid { animation: firmament 9000s linear infinite reverse; }
+@keyframes firmament {
+  to { transform: rotate(360deg); }
+}
+.star {
+  position: absolute;
+  border-radius: 50%;
+  animation: twinkle var(--twinkle-dur) ease-in-out var(--twinkle-delay) infinite alternate;
+}
+@keyframes twinkle {
+  from { opacity: var(--star-min); }
+  to   { opacity: var(--star-max); }
+}
+
+/* The thread of fate: a gold streak, rare and brief. */
+.meteor {
+  position: absolute;
+  width: 150px;
+  height: 1px;
+  border-radius: 1px;
+  background: linear-gradient(to left, rgba(168, 139, 88, 0), rgba(168, 139, 88, 0.85));
+  transform-origin: left center;
+}
+@keyframes meteor-flight {
+  0%   { transform: rotate(var(--meteor-angle)) translateX(0); opacity: 0; }
+  10%  { opacity: 1; }
+  100% { transform: rotate(var(--meteor-angle)) translateX(var(--meteor-dist)); opacity: 0; }
+}
+
+/* A hall at rest for those who still it: every standing motion is
+   stilled, one-shot flourishes settle to their final frames, and the
+   frozen casts (stars, embers, motes) remain as a still constellation. */
+@media (prefers-reduced-motion: reduce) {
+  .nebula-veil,
+  .star,
+  #stars-far,
+  #stars-mid,
+  #sigil-heart,
+  #sigil-ring-outer,
+  #floor-glow,
+  .wisp,
+  .mote,
+  .meteor,
+  #btn-generate.struck,
+  .btn.bound,
+  #inscription .glyph,
+  #inscription-card.conjuring #inscription,
+  #inscription-card.lit::before,
+  #sigil.conjuring #sigil-wheel,
+  #sigil.heart-echo #sigil-heart,
+  #subtext.subtext-change,
+  .panel:not(.hidden) .panel-header .ornament-rule {
+    animation: none !important;
+  }
+  /* Glyphs simply sit on the page: no rise, no burn, no gild sweep. */
+  #inscription .glyph { opacity: 1; top: 0; }
+  /* Panels appear instantly, no fade-in. */
+  .panel:not(.hidden) { animation: none !important; opacity: 1; }
+  .panel:not(.hidden) .panel-header .ornament-rule { animation: none !important; transform: none; }
+  /* All transitions disabled: veil, card border/halo/glow, hairlines, buttons, sliders. */
+  #dim-veil,
+  #inscription-card,
+  #inscription-card::before,
+  #card-glow,
+  .sigil-hairline,
+  .btn,
+  .step-btn {
+    transition: none !important;
+  }
+  body.hall-holding #dim-veil { transition: none; }
+}
+
+/* A burgundy glow rising from the floor, breathing on a slow clock;
+   the six dials feed its brightness (0.5 reproduces the old resting
+   alpha exactly, so first paint is unchanged). */
 #floor-glow {
   position: absolute;
   left: 0; right: 0; bottom: 0;
   height: 200px;
-  background: linear-gradient(to top, rgba(53, 16, 28, 0.5), rgba(53, 16, 28, 0));
+  background: linear-gradient(to top,
+    rgb(53 16 28 / calc(0.32 + 0.36 * var(--hall-intensity, 0.5))),
+    rgb(53 16 28 / 0));
+  animation: floor-breathe 17s ease-in-out infinite;
+}
+@keyframes floor-breathe {
+  0%, 100% { opacity: 0.78; }
+  50%      { opacity: 1; }
+}
+
+/* Smoke keeping to the floor, thin as breath. The veils are wide
+   gradient ellipses — deliberately no blur filter, which would be a
+   mobile paint hazard — drifting on the compositor alone. The negative
+   delays mean they are already mid-drift on first paint. */
+.wisp {
+  position: absolute;
+  border-radius: 50%;
+  /* will-change removed: promoted layers budgeted elsewhere */
+}
+#wisp-low {
+  left: -18%; bottom: -5%;
+  width: 78vmax; height: 24vmax;
+  background:
+    radial-gradient(ellipse 50% 50% at 32% 55%, rgb(216 208 203 / 0.045), transparent 68%),
+    radial-gradient(ellipse 45% 45% at 68% 45%, rgb(143 29 50 / 0.05), transparent 70%);
+  animation: wisp-drift 76s ease-in-out -12s infinite alternate;
+}
+#wisp-floor {
+  left: 12%; bottom: -9%;
+  width: 92vmax; height: 13vmax;
+  background: radial-gradient(ellipse closest-side, rgb(143 29 50 / 0.06), transparent 72%);
+  animation: wisp-drift 96s ease-in-out -40s infinite alternate-reverse;
+}
+#wisp-high {
+  right: -22%; top: 9%;
+  width: 56vmax; height: 16vmax;
+  background: radial-gradient(ellipse closest-side, rgb(216 208 203 / 0.035), transparent 70%);
+  animation: wisp-drift 118s ease-in-out -60s infinite alternate;
+}
+@keyframes wisp-drift {
+  from { transform: translate3d(-2.5%, 1.2%, 0) scale(1); }
+  to   { transform: translate3d(3%, -1.8%, 0) scale(1.1); }
+}
+
+/* Dust hanging in the candlelight: cast from a fixed seed like the
+   embers and the stars; each mote's path breaks at mid-flight so it
+   traces an arc, not a slide. */
+#motes { position: absolute; inset: 0; }
+.mote {
+  position: absolute;
+  width: var(--mote-size);
+  height: var(--mote-size);
+  border-radius: 50%;
+  background: var(--mote-color);
+  opacity: var(--mote-alpha);
+  animation: mote-float var(--mote-dur) linear var(--mote-delay) infinite;
+}
+@keyframes mote-float {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: var(--mote-alpha); }
+  50%  { transform: translate3d(var(--mote-dx), var(--mote-dy), 0); }
+  88%  { opacity: var(--mote-alpha); }
+  100% { transform: translate3d(calc(var(--mote-dx) * 1.9), calc(var(--mote-dy) * 2.1), 0); opacity: 0; }
+}
+
+/* ------------------------------------------------------------ the rite */
+
+/* While a decree is being written the hall dims and holds its breath:
+   it darkens quickly and re-brightens slowly, like a room turning
+   toward the reading. */
+#dim-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(8 7 9 / 0);
+  transition: background 1.6s ease;
+}
+body.hall-holding #dim-veil {
+  background: rgb(8 7 9 / 0.5);
+  transition: background 0.65s ease;
+}
+
+/* The card warms as the light gathers behind it, and the old
+   inscription yields — blurring and loosening — before the new one. */
+#inscription-card.conjuring { border-color: rgba(168, 139, 88, 0.75); }
+#inscription-card.conjuring #inscription {
+  animation: inscription-yield 240ms ease-in forwards;
+}
+@keyframes inscription-yield {
+  to { opacity: 0; filter: blur(1.5px); letter-spacing: 0.02em; }
+}
+
+/* The halo: light gathering behind the card while the hall waits,
+   held at a low burn while the decree lands, then dispersing on the
+   card's own slow transition once .lit is released. */
+#inscription-card::before {
+  content: "";
+  position: absolute;
+  inset: -48px -84px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.82);
+  transform-origin: center;
+  background:
+    radial-gradient(45% 55% at 50% 42%, rgba(168, 139, 88, 0.16), rgba(168, 139, 88, 0) 70%),
+    radial-gradient(60% 45% at 50% 108%, rgba(143, 29, 50, 0.12), rgba(143, 29, 50, 0) 72%);
+  transition: opacity 1200ms ease, transform 1200ms ease;
+}
+#inscription-card.lit::before {
+  animation: light-gather 1100ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
+}
+@keyframes light-gather {
+  0%   { opacity: 0; transform: scale(0.82); }
+  45%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0.35; transform: scale(1.02); }
+}
+
+/* The wheel: the two rings turn thirty degrees with every decree and
+   rest where they stopped, so the sigil remembers how often fate has
+   been consulted. The hairlines brighten while it turns. */
+#sigil-wheel {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--wheel-rest, 0deg));
+}
+#sigil.conjuring #sigil-wheel {
+  animation: wheel-turn 1800ms cubic-bezier(0.3, 0.6, 0.2, 1) forwards;
+}
+@keyframes wheel-turn {
+  from { transform: rotate(var(--wheel-rest, 0deg)); }
+  to   { transform: rotate(calc(var(--wheel-rest, 0deg) + 30deg)); }
+}
+#sigil .sigil-hairline { transition: opacity 700ms ease; }
+#sigil.conjuring .sigil-hairline { opacity: 0.38; }
+
+/* The heart flares once when the decree lands — transform and opacity
+   only, so it never fights the halo the dials feed it. */
+#sigil.heart-echo #sigil-heart { animation: heart-flare 900ms ease-out; }
+@keyframes heart-flare {
+  0%   { transform: scale(1); opacity: 0.5; }
+  35%  { transform: scale(2.4); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.5; }
 }
 
 /* The sigil: two rings, crossing hairlines, twelve marks, one heart. */
@@ -77,7 +346,15 @@ body {
   border: 1px solid var(--gold-faint);
   border-radius: 50%;
 }
-#sigil-ring-outer { left: 12px;  top: 12px;  width: 336px; height: 336px; opacity: 0.35; }
+#sigil-ring-outer {
+  left: 12px;  top: 12px;  width: 336px; height: 336px; opacity: 0.35;
+  /* The outer ring breathes, slowly, thirteen seconds to a breath. */
+  animation: ring-breathe 13s ease-in-out infinite;
+}
+@keyframes ring-breathe {
+  0%, 100% { opacity: 0.28; }
+  50%      { opacity: 0.45; }
+}
 #sigil-ring-inner { left: 66px;  top: 66px;  width: 228px; height: 228px; opacity: 0.22; }
 .sigil-hairline {
   position: absolute;
@@ -100,26 +377,92 @@ body {
   border-radius: 50%;
   background: var(--crimson);
   opacity: 0.5;
+  /* The dials feed the heart a faint halo of light. */
+  box-shadow: 0 0 calc(3px + 9px * var(--hall-intensity, 0.5))
+    rgb(143 29 50 / calc(0.30 + 0.45 * var(--hall-intensity, 0.5)));
+  /* The heart sleeps: seven seconds to a breath. */
+  animation: heart-sleep 7s ease-in-out infinite;
+}
+@keyframes heart-sleep {
+  0%, 100% { opacity: 0.4; }
+  50%      { opacity: 0.75; }
 }
 
-/* Drifting embers, choreographed by script with the engine's cast. */
+/* Drifting embers, choreographed by script with the engine's cast.
+   Positioned via transform for compositor-only animation. */
 .ember {
   position: absolute;
+  left: 0; top: 0;
   border-radius: 50%;
   opacity: 0;
+  transform-origin: center center;
+  will-change: transform, opacity;
 }
 
 /* ------------------------------------------------- the inscription card */
 
+/* The card is a vellum plaque: a warm sheen overhead, a shade pooling
+   at its foot, a breath of paper grain (an inline SVG tile that bakes
+   its own 6% alpha, living below the text), and a lacquer of shadows.
+   The candle halo the dials feed lives on #card-glow (compositor-only). */
 #inscription-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: var(--background-secondary);
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% -10%, rgba(201, 143, 62, 0.10), rgba(201, 143, 62, 0) 55%),
+    radial-gradient(ellipse 140% 110% at 50% 115%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.06'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E"),
+    linear-gradient(to bottom, #131014, #0f0b0e 60%, #0d090b);
   border: 1px solid var(--gold-faint);
+  box-shadow:
+    0 30px 70px -20px rgba(0, 0, 0, 0.85),
+    0 10px 24px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(216, 208, 203, 0.07),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 34px rgba(0, 0, 0, 0.45);
   padding: 44px 64px;
   max-width: 720px;
   width: 100%;
+  transition: border-color 600ms ease;
+}
+
+/* The candle halo: a promoted pseudo that scales with --hall-intensity,
+   avoiding box-shadow repaints on slider drag. */
+#card-glow {
+  position: absolute;
+  inset: -8px;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: calc(0.15 + 0.5 * var(--hall-intensity, 0.5));
+  background: radial-gradient(ellipse at center,
+    rgb(143 29 50 / calc(0.12 + 0.48 * var(--hall-intensity, 0.5))),
+    transparent 70%);
+  transform: scale(calc(0.9 + 0.3 * var(--hall-intensity, 0.5)));
+  transform-origin: center;
+  transition: opacity 1.2s ease, transform 1.2s ease;
+}
+
+/* The engraved inner rule and four brass corner plates. */
+#inscription-card::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(168, 139, 88, 0.16);
+  pointer-events: none;
+  opacity: 0.55;
+  background:
+    linear-gradient(var(--antique-gold), var(--antique-gold)) left top / 16px 1px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) left top / 1px 16px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) right top / 16px 1px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) right top / 1px 16px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) left bottom / 16px 1px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) left bottom / 1px 16px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) right bottom / 16px 1px,
+    linear-gradient(var(--antique-gold), var(--antique-gold)) right bottom / 1px 16px;
+  background-repeat: no-repeat;
 }
 
 #card-title-row {
@@ -128,10 +471,35 @@ body {
   gap: 12px;
 }
 
+/* Ornament rules: engraved filaments with a centered lozenge and
+   terminal dents, like rule-work pressed into a title page. */
 .ornament-rule {
+  position: relative;
   height: 1px;
   width: 64px;
-  background: var(--gold-faint);
+  background: linear-gradient(to right, transparent, var(--gold-faint) 18%, var(--gold-faint) 82%, transparent);
+}
+.ornament-rule::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 5px; height: 5px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--antique-gold);
+  opacity: 0.75;
+}
+.ornament-rule::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: -1px; bottom: -1px;
+  background:
+    radial-gradient(circle 1px at 4px 50%, rgba(168, 139, 88, 0.7) 60%, transparent 70%),
+    radial-gradient(circle 1px at calc(100% - 4px) 50%, rgba(168, 139, 88, 0.7) 60%, transparent 70%);
+}
+
+/* Letterpress: the titles sit pressed into the vellum. */
+#card-title, .panel-title {
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.9), 0 -1px 0 rgba(168, 139, 88, 0.14);
 }
 
 #card-title {
@@ -146,6 +514,7 @@ body {
   max-width: 560px;
   text-align: center;
   line-height: 1.6;
+  text-shadow: var(--ink-press);
 }
 
 #inscription .emphasized {
@@ -153,18 +522,96 @@ body {
   font-weight: 600;
 }
 
-/* The char-by-char reveal, timed by custom properties set per glyph. */
+/* The char-by-char reveal, timed by custom properties set per glyph.
+   Glyphs take to the page like ink pressed by a steady hand — a rise,
+   a take, a settle. Emphasized words arrive white-hot and cool into
+   antique gold, as if branded; the first letter is gilded with a sweep
+   of molten gradient; the terminal mark is pressed in crimson. */
 #inscription .glyph {
+  position: relative;
+  top: 0;
   opacity: 0;
-  animation: glyph-reveal var(--reveal-step) linear both;
+  animation: glyph-take var(--reveal-step) cubic-bezier(0.2, 0.7, 0.2, 1) both;
   animation-delay: var(--reveal-delay);
 }
-@keyframes glyph-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes glyph-take {
+  0%   { opacity: 0; top: 0.22em; }
+  55%  { opacity: 1; }
+  100% { opacity: 1; top: 0; }
+}
+#inscription .emphasized .glyph {
+  animation-name: glyph-take, glyph-burn;
+  animation-duration: var(--reveal-step), 1500ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1), ease-out;
+  animation-delay: var(--reveal-delay), var(--reveal-delay);
+  animation-fill-mode: both, both;
+}
+@keyframes glyph-burn {
+  0%   { color: #f2e6c4; text-shadow: 0 0 16px rgba(168, 139, 88, 0.85), 0 0 3px rgba(242, 230, 196, 0.9); }
+  55%  { text-shadow: 0 0 8px rgba(168, 139, 88, 0.45); }
+  100% { color: var(--antique-gold); text-shadow: var(--ink-press); }
+}
+#inscription .initial {
+  font-size: 1.5em;
+  line-height: 1;
+  padding-right: 0.06em;
+  border-bottom: 1px solid rgba(143, 29, 50, 0.45);
+  color: transparent;
+  background-image: linear-gradient(100deg,
+    var(--crimson) 0%, #c9a96a 42%, #f0e3c0 52%, var(--antique-gold) 78%, #8a6f42 100%);
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation-name: glyph-take, gild;
+  animation-duration: var(--reveal-step), 1200ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1), cubic-bezier(0.3, 0, 0.2, 1);
+  animation-delay: var(--reveal-delay), calc(var(--reveal-delay) + 120ms);
+  animation-fill-mode: both, both;
+}
+@keyframes gild {
+  from { background-position: 0% 0; }
+  to   { background-position: 100% 0; }
+}
+#inscription .seal {
+  color: var(--crimson);
+  font-size: 1.1em;
+  animation-name: glyph-take, seal-bloom;
+  animation-duration: var(--reveal-step), 1100ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1), ease-out;
+  animation-delay: var(--reveal-delay), var(--reveal-delay);
+  animation-fill-mode: both, both;
+}
+@keyframes seal-bloom {
+  0%   { text-shadow: 0 0 14px rgba(143, 29, 50, 0.9), 0 0 3px rgba(143, 29, 50, 0.8); }
+  100% { text-shadow: 0 0 5px rgba(143, 29, 50, 0.35); }
+}
 
+/* Marginalia: the subtext speaks in small caps between two crimson
+   lozenges, and each new message is set down rather than swapped. */
 #subtext {
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  /* 13px for legible synthesized small caps (~10px effective). */
+  font-size: 13px;
   color: var(--secondary-text);
   text-align: center;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+}
+#subtext::before, #subtext::after {
+  content: "";
+  flex: none;
+  width: 4px; height: 4px;
+  transform: rotate(45deg);
+  background: rgba(143, 29, 50, 0.85);
+}
+.subtext-change { animation: subtext-in 420ms ease-out both; }
+@keyframes subtext-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
 }
 
 /* ------------------------------------------------------ controls column */
@@ -187,12 +634,46 @@ body {
   border: 1px solid var(--gold-faint);
   color: var(--secondary-text);
   cursor: pointer;
-  transition: border-color 0.12s ease;
+  transition:
+    border-color 0.18s ease, box-shadow 0.18s ease,
+    background-color 0.18s ease, color 0.18s ease, transform 0.06s ease;
 }
-.btn:hover { border-color: var(--antique-gold); }
+.btn:hover, .step-btn:hover {
+  border-color: var(--antique-gold);
+  color: var(--primary-text);
+  background: rgba(168, 139, 88, 0.06);
+  box-shadow: 0 0 12px rgba(168, 139, 88, 0.16), inset 0 0 10px rgba(168, 139, 88, 0.08);
+}
+.btn:active, .step-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 0 4px rgba(168, 139, 88, 0.12);
+}
+.btn:focus-visible, .step-btn:focus-visible {
+  outline: 1px solid var(--antique-gold);
+  outline-offset: 2px;
+}
 .btn.selected {
   border-color: var(--crimson);
   color: var(--antique-gold);
+  box-shadow: inset 0 0 12px rgba(143, 29, 50, 0.28), 0 0 10px rgba(143, 29, 50, 0.12);
+}
+.btn.selected:hover {
+  box-shadow: inset 0 0 12px rgba(143, 29, 50, 0.28), 0 0 12px rgba(168, 139, 88, 0.14);
+}
+
+/* Seals and echoes: the Generate button is struck like a wax seal, a
+   copy is sealed with a slow gild, and a binding into the grimoire
+   rings outward once in crimson. */
+#btn-generate.struck { animation: seal-strike 520ms ease-out; }
+@keyframes seal-strike {
+  0%   { box-shadow: 0 0 0 0 rgba(168, 139, 88, 0.45); border-color: var(--antique-gold); color: var(--antique-gold); }
+  100% { box-shadow: 0 0 0 12px rgba(168, 139, 88, 0); }
+}
+.btn.sealed { border-color: var(--antique-gold); color: var(--antique-gold); }
+.btn.bound { animation: bind-ring 900ms ease-out; }
+@keyframes bind-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(143, 29, 50, 0.5); }
+  100% { box-shadow: 0 0 0 14px rgba(143, 29, 50, 0); }
 }
 
 .btn-row {
@@ -256,19 +737,28 @@ body {
   cursor: pointer;
   flex: none;
   padding: 0;
+  transition:
+    border-color 0.18s ease, box-shadow 0.18s ease,
+    background-color 0.18s ease, color 0.18s ease, transform 0.06s ease;
 }
 .step-btn:hover { border-color: var(--antique-gold); }
 
+/* The grooves are carved dark with a hairline gold ring; the crimson
+   fill glows like a candle wick, brighter the further the dial is
+   pushed (--fill-v is set by script on every render). */
 .track {
   flex: 1;
   height: 4px;
-  background: var(--gold-faint);
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(168, 139, 88, 0.16);
   overflow: hidden;
   cursor: ns-resize;
 }
 .track .fill {
   height: 100%;
-  background: var(--crimson);
+  background: linear-gradient(to right, #5e1424, var(--crimson));
+  box-shadow: 0 0 calc(2px + 9px * var(--fill-v, 0.5)) rgb(143 29 50 / calc(0.25 + 0.55 * var(--fill-v, 0.5)));
+  transition: box-shadow 0.45s ease;
 }
 
 /* ------------------------------------------------------------- panels */
@@ -279,6 +769,26 @@ body {
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+/* Panels arrive with a small bow; the header's ornament rules draw
+   themselves out of the title. Exit stays an instant swap — arrival
+   only, so no panel can ever be caught mid-vanish. */
+.panel:not(.hidden) {
+  animation: panel-arrive 320ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+@keyframes panel-arrive {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.panel:not(.hidden) .panel-header .ornament-rule {
+  animation: rule-extend 640ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+@keyframes rule-extend {
+  from { transform: scaleX(0.15); }
+}
+@keyframes panel-arrive-quiet {
+  from { opacity: 0; }
 }
 
 .panel-header {
@@ -293,10 +803,18 @@ body {
   letter-spacing: 0.06em;
 }
 
+.panel-footnote, .provenance { font-variant: small-caps; letter-spacing: 0.07em; }
+
 .panel-footnote {
-  font-size: 10px;
+  /* 13px for legible synthesized small caps (~10px effective). */
+  font-size: 13px;
   color: var(--secondary-text);
   text-align: center;
+}
+
+.provenance {
+  /* 12px for legible synthesized small caps. */
+  font-size: 12px;
 }
 
 .scroll-list {
@@ -347,11 +865,11 @@ body {
   align-items: center;
   gap: 8px;
 }
-#wotd .wotd-label { font-size: 10px; color: var(--secondary-text); letter-spacing: 0.06em; }
+#wotd .wotd-label { font-size: 12px; color: var(--secondary-text); letter-spacing: 0.06em; font-variant: small-caps; }
 #wotd .wotd-word { font-size: 16px; color: var(--antique-gold); }
-#wotd .wotd-pos { font-size: 10px; color: var(--secondary-text); }
+#wotd .wotd-pos { font-size: 11px; color: var(--secondary-text); font-variant: small-caps; }
 #wotd .wotd-definition { font-size: 11px; color: var(--primary-text); text-align: center; }
-#wotd .wotd-example { font-size: 10px; color: var(--secondary-text); text-align: center; }
+#wotd .wotd-example { font-size: 11px; color: var(--secondary-text); text-align: center; }
 
 /* The lexicon's rows. */
 .lexicon-row {
@@ -382,8 +900,10 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--secondary-text);
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
 }
 .lexicon-row .definition {
   font-size: 11px;
