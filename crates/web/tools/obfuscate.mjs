@@ -92,12 +92,24 @@ if (liveReload && liveReload[0].includes("__TRUNK_ADDRESS__")) {
 // browser does not block the modified files on integrity mismatch.
 for (const { file, code } of rewritten) {
   const digest = createHash("sha384").update(code).digest("base64");
+  const integrityValue = `sha384-${digest}`;
+
+  // Handle <link> tags (CSS, wasm glue modulepreload)
   const link = new RegExp(
     `(<link[^>]*href="\\.?/?${file.replace(/\./g, "\\.")}"[^>]*integrity=")sha384-[^"]*(")`
   );
   if (link.test(html)) {
-    html = html.replace(link, `$1sha384-${digest}$2`);
-    console.log(`re-stamped integrity digest for ${file}`);
+    html = html.replace(link, `$1${integrityValue}$2`);
+    console.log(`re-stamped integrity digest for ${file} (link)`);
+  }
+
+  // Handle <script> tags (app.js — copied via copy-file, no SRI added by trunk)
+  const script = new RegExp(
+    `(<script[^>]*src="\\.?/?${file.replace(/\./g, "\\.")}"[^>]*)(?: integrity="sha384-[^"]*")?([^>]*>)`
+  );
+  if (script.test(html)) {
+    html = html.replace(script, `$1 integrity="${integrityValue}"$2`);
+    console.log(`stamped integrity digest for ${file} (script)`);
   }
 }
 
