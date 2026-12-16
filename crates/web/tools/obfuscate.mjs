@@ -14,7 +14,7 @@
 // The engine itself lives in the .wasm binary, already stripped and
 // shrunk by wasm-opt; this hook covers everything readable beside it.
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -139,6 +139,18 @@ html = html.replace(
 );
 if (html !== htmlBeforePreloadStrip) {
   console.log("stripped integrity from modulepreload/preload links (wasm binary only)");
+}
+
+// app.js has no content hash in its name, so a cached copy from a previous
+// deploy can be paired with the new index.html and fail the SRI check.
+// Give it a content-hashed filename so every deploy gets a fresh URL.
+const appEntry = rewritten.find((r) => r.file === "app.js");
+if (appEntry) {
+  const short = createHash("sha256").update(appEntry.code).digest("hex").slice(0, 16);
+  const hashedName = `app-${short}.js`;
+  renameSync(join(dist, "app.js"), join(dist, hashedName));
+  html = html.replace(/(<script[^>]*src="\.?\/?)app\.js(")/, `$1${hashedName}$2`);
+  console.log(`renamed app.js -> ${hashedName}`);
 }
 
 writeFileSync(indexPath, html);
