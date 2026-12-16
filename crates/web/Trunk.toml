@@ -12,6 +12,10 @@
 [build]
 target = "index.html"
 dist = "dist"
+# Relative asset paths so the site works on project pages like
+# https://etyruzx.github.io/master-of-fate-gen/ (trunk's default "/"
+# only works when the site is served from a domain root).
+public_url = "./"
 
 [serve]
 port = 8765
