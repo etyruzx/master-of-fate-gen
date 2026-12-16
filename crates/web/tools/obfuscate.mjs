@@ -100,4 +100,15 @@ for (const { file, code } of rewritten) {
   }
 }
 
+// Trunk adds integrity to modulepreload/preload links, but browsers
+// ignore SRI on those (crbug.com/981419) — strip to silence the warning.
+const htmlBeforePreloadStrip = html;
+html = html.replace(
+  /<link rel="(modulepreload|preload)"([^>]*) integrity="sha384-[^"]*"([^>]*)>/g,
+  '<link rel="$1"$2$3>'
+);
+if (html !== htmlBeforePreloadStrip) {
+  console.log("stripped integrity from modulepreload/preload links");
+}
+
 writeFileSync(indexPath, html);
