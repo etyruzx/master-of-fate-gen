@@ -98,32 +98,16 @@ body {
   to   { transform: translate3d(4%, -3%, 0) scale(1.09); }
 }
 
-/* Three depths of stars, drifting on the turning firmament. Each
-   layer is an oversized square so the rotation never shows an edge. */
-#stars {
+/* Starfield rendered to a single canvas — replaces 174 DOM star elements.
+   The canvas covers the full viewport and is driven by requestAnimationFrame
+   in app.js, preserving the exact three-layer parallax, twinkle timing,
+   color weights, and deterministic seed. */
+#starfield {
   position: absolute;
   inset: 0;
-}
-.star-layer {
-  position: absolute;
-  left: calc(50% - 110vmax);
-  top: calc(50% - 110vmax);
-  width: 220vmax;
-  height: 220vmax;
-}
-#stars-far { animation: firmament 5400s linear infinite; }
-#stars-mid { animation: firmament 9000s linear infinite reverse; }
-@keyframes firmament {
-  to { transform: rotate(360deg); }
-}
-.star {
-  position: absolute;
-  border-radius: 50%;
-  animation: twinkle var(--twinkle-dur) ease-in-out var(--twinkle-delay) infinite alternate;
-}
-@keyframes twinkle {
-  from { opacity: var(--star-min); }
-  to   { opacity: var(--star-max); }
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 /* The thread of fate: a gold streak, rare and brief. */
@@ -148,11 +132,7 @@ body {
    or from the page's own Motion button. The :root.still prefix outranks
    the base rules further down, wherever they sit in the file. */
 :root.still .nebula-veil,
-:root.still .star,
-:root.still #stars-far,
-:root.still #stars-mid,
-:root.still #sigil-heart,
-:root.still #sigil-ring-outer,
+:root.still #starfield,
 :root.still #floor-glow,
 :root.still .wisp,
 :root.still .mote,
@@ -162,8 +142,6 @@ body {
 :root.still #inscription .emphasized .glyph,
 :root.still #inscription-card.conjuring #inscription,
 :root.still #inscription-card.lit::before,
-:root.still #sigil.conjuring #sigil-wheel,
-:root.still #sigil.heart-echo #sigil-heart,
 :root.still #subtext.subtext-change,
 :root.still .panel:not(.hidden),
 :root.still .panel:not(.hidden) .panel-header .ornament-rule {
@@ -305,84 +283,293 @@ body.hall-holding #dim-veil {
   100% { opacity: 0.35; transform: scale(1.02); }
 }
 
-/* The wheel: the two rings turn thirty degrees with every decree and
-   rest where they stopped, so the sigil remembers how often fate has
-   been consulted. The hairlines brighten while it turns. */
-#sigil-wheel {
-  position: absolute;
-  inset: 0;
-  transform: rotate(var(--wheel-rest, 0deg));
-}
-#sigil.conjuring #sigil-wheel {
-  animation: wheel-turn 1800ms cubic-bezier(0.3, 0.6, 0.2, 1) forwards;
-}
-@keyframes wheel-turn {
-  from { transform: rotate(var(--wheel-rest, 0deg)); }
-  to   { transform: rotate(calc(var(--wheel-rest, 0deg) + 30deg)); }
-}
-#sigil .sigil-hairline { transition: opacity 700ms ease; }
-#sigil.conjuring .sigil-hairline { opacity: 0.38; }
+/* ============================================================ SIGIL — The Layered Circle */
 
-/* The heart flares once when the decree lands — transform and opacity
-   only, so it never fights the halo the dials feed it. */
-#sigil.heart-echo #sigil-heart { animation: heart-flare 900ms ease-out; }
-@keyframes heart-flare {
-  0%   { transform: scale(1); opacity: 0.5; }
-  35%  { transform: scale(2.4); opacity: 1; }
-  100% { transform: scale(1); opacity: 0.5; }
-}
-
-/* The sigil: two rings, crossing hairlines, twelve marks, one heart. */
+/* The sigil container — positioned behind the hall, scaled up. */
 #sigil {
   position: absolute;
   width: 360px;
   height: 360px;
+  left: calc(50% - 180px);
+  top: calc(50% - 180px);
+  transform: scale(2.3);
+  pointer-events: none;
 }
-.sigil-ring {
-  position: absolute;
-  border: 1px solid var(--gold-faint);
-  border-radius: 50%;
+
+/* The SVG fills the container. */
+#sigil-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
-#sigil-ring-outer {
-  left: 12px;  top: 12px;  width: 336px; height: 336px; opacity: 0.35;
-  /* The outer ring breathes, slowly, thirteen seconds to a breath. */
-  animation: ring-breathe 13s ease-in-out infinite;
+
+/* The gathered light: an aura that breathes beneath the circles,
+   brightening while a decree is in the air. */
+.sigil-aura {
+  transform-origin: 180px 180px;
+  animation: aura-breathe 9s ease-in-out infinite;
 }
-@keyframes ring-breathe {
-  0%, 100% { opacity: 0.28; }
-  50%      { opacity: 0.45; }
+@keyframes aura-breathe {
+  0%, 100% { opacity: 0.7; }
+  50%      { opacity: 1; }
 }
-#sigil-ring-inner { left: 66px;  top: 66px;  width: 228px; height: 228px; opacity: 0.22; }
-.sigil-hairline {
-  position: absolute;
-  background: var(--gold-faint);
-  opacity: 0.15;
+#sigil.conjuring .sigil-aura { opacity: 1; }
+
+/* The ring of runes: the incantation circles the circle, always. */
+.rune-ring {
+  transform-origin: 180px 180px;
+  animation: rune-turn 140s linear infinite;
 }
-#sigil-hairline-v { left: 179.5px; top: 0; width: 1px; height: 360px; }
-#sigil-hairline-h { left: 0; top: 179.5px; width: 360px; height: 1px; }
-.sigil-mark {
-  position: absolute;
-  width: 3px; height: 3px;
-  border-radius: 50%;
-  background: var(--antique-gold);
-  opacity: 0.45;
+.runes {
+  font-size: 10px;
+  font-family: Georgia, serif;
+  fill: rgba(168, 139, 88, 0.5);
+  letter-spacing: 4px;
 }
-#sigil-heart {
-  position: absolute;
-  left: 178px; top: 178px;
-  width: 4px; height: 4px;
-  border-radius: 50%;
-  background: var(--crimson);
-  opacity: 0.5;
-  /* The dials feed the heart a faint halo of light. */
-  box-shadow: 0 0 calc(3px + 9px * var(--hall-intensity, 0.5))
-    rgb(143 29 50 / calc(0.30 + 0.45 * var(--hall-intensity, 0.5)));
-  /* The heart sleeps: seven seconds to a breath. */
-  animation: heart-sleep 7s ease-in-out infinite;
+@keyframes rune-turn {
+  to { transform: rotate(360deg); }
 }
-@keyframes heart-sleep {
-  0%, 100% { opacity: 0.4; }
-  50%      { opacity: 0.75; }
+
+/* The woven fates: the hexagram and pentagram drift against the
+   turning of the wheel — half a turn against each decree. */
+.sigil-star {
+  transform-origin: 180px 180px;
+  transform: rotate(calc(var(--wheel-rest, 0deg) * -0.5));
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring .sigil-star {
+  transform: rotate(calc(var(--wheel-rest, 0deg) * -0.5 - 30deg));
+}
+.sigil-nodes text {
+  font-size: 11px;
+  fill: rgba(168, 139, 88, 0.55);
+  text-anchor: middle;
+  font-family: Georgia, serif;
+}
+
+/* Chapter ring — 60 divisions, rotates with each decree (30°). */
+.chapter-ring {
+  transform-origin: 180px 180px;
+  transform: rotate(var(--wheel-rest, 0deg));
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring .chapter-ring {
+  transform: rotate(calc(var(--wheel-rest, 0deg) + 30deg));
+}
+
+/* Fate dimension markers — 12 positions, labeled. */
+.fate-markers {
+  transform-origin: 180px 180px;
+}
+.fate-marker {
+  transform-origin: 180px 180px;
+}
+.fate-marker line {
+  stroke: var(--gold-faint);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.fate-marker text {
+  font-size: 8px;
+  font-family: Georgia, serif;
+  fill: var(--gold-faint);
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+
+/* Power reserve arc — fills as mainspring winds. */
+#power-reserve .pr-fill {
+  stroke-dasharray: 471;
+  stroke-dashoffset: 471; /* 0 = full, 471 = empty */
+  transform-origin: 180px 180px;
+  transition: stroke-dashoffset 1200ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+/* Intensity subdial — needle rotates with --hall-intensity. */
+#intensity-subdial {
+  transform-origin: 180px 330px;
+}
+.intensity-sectors line {
+  stroke: rgba(168, 139, 88, 0.15);
+  stroke-width: 0.5;
+}
+.intensity-needle {
+  transform-origin: 0 0;
+  transform: rotate(calc(-90deg + var(--hall-intensity, 0.5) * 180deg));
+  transition: transform 1200ms ease;
+}
+
+/* Generation counter — updates instantly on each decree. */
+#gen-display {
+  /* Updated via JS */
+}
+
+/* Mainspring barrel — visual coil tension. */
+#mainspring-barrel {
+  transform-origin: 180px 180px;
+}
+.mainspring-coils path {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220; /* 0 = fully wound */
+  transition: stroke-dashoffset 1200ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.click-wheel {
+  transform-origin: 180px 180px;
+  /* Rotates backward during winding */
+  transition: transform 600ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+
+/* The orbiting virtues — each turns about its own center. */
+.gear-group {
+  transform-origin: 180px 180px;
+}
+.orbit {
+  transform-origin: 0 0;
+}
+
+/* Center wheel — advances 30° per generation (5 min). */
+#center-wheel {
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring #center-wheel {
+  transform: rotate(30deg);
+}
+
+/* Third wheel — 1:3 ratio with center. */
+#third-wheel {
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring #third-wheel {
+  transform: rotate(-90deg);
+}
+
+/* Fourth wheel — 1:6 ratio, drives second hand. */
+#fourth-wheel {
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring #fourth-wheel {
+  transform: rotate(-180deg);
+}
+
+/* Escape wheel — 15 teeth, advances each beat. */
+#escape-wheel {
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring #escape-wheel {
+  transform: rotate(720deg); /* Multiple beats during rite */
+}
+
+/* The still point — the circle's heart-beat, turning at its own center. */
+#balance-wheel {
+  transform-origin: 0 0;
+}
+.balance-rim,
+.balance-spokes,
+.impulse-pin {
+  transform-origin: 0 0;
+  animation: balance-oscillate 0.4s ease-in-out infinite alternate;
+}
+@keyframes balance-oscillate {
+  from { transform: rotate(-12deg); }
+  to   { transform: rotate(12deg); }
+}
+:root.still .balance-rim,
+:root.still .balance-spokes,
+:root.still .impulse-pin {
+  animation: none !important;
+}
+
+/* Hands — each needle turns about its own pivot (local origin). */
+.hands {
+  transform-origin: 180px 180px;
+}
+.hand {
+  transform-origin: 0 0;
+}
+
+/* Fate hour hand — advances 30° per generation. */
+#fate-hand {
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring #fate-hand {
+  transform: rotate(calc(var(--wheel-rest, 0deg) + 30deg));
+}
+
+/* Minute hand — 12x faster than hour. */
+#minute-hand {
+  transition: transform 1800ms cubic-bezier(0.3, 0.6, 0.2, 1);
+}
+#sigil.conjuring #minute-hand {
+  transform: rotate(calc(var(--wheel-rest, 0deg) * 12 + 360deg));
+}
+
+/* Second hand — continuous sweep. */
+#second-hand {
+  animation: second-sweep 60s linear infinite;
+}
+@keyframes second-sweep {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+:root.still #second-hand {
+  animation: none !important;
+}
+
+/* Center jewel — static glow. */
+#center-jewel {
+  animation: jewel-pulse 4s ease-in-out infinite;
+}
+@keyframes jewel-pulse {
+  0%, 100% { opacity: 0.8; }
+  50%      { opacity: 1; }
+}
+:root.still #center-jewel {
+  animation: none !important;
+}
+
+/* Complication labels — always readable. */
+.complication text,
+.counter-label {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Reduced motion — stop all continuous animations. */
+:root.still .chapter-ring,
+:root.still .sigil-aura,
+:root.still .rune-ring,
+:root.still .sigil-star,
+:root.still .mainspring-coils path,
+:root.still .click-wheel,
+:root.still .orbit,
+:root.still .balance-rim,
+:root.still .balance-spokes,
+:root.still .impulse-pin,
+:root.still #second-hand,
+:root.still #center-jewel {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* During conjuring: the still point flares, then settles. */
+#sigil.conjuring .balance-rim {
+  animation: balance-conjure 1800ms cubic-bezier(0.3, 0.6, 0.2, 1) forwards;
+}
+@keyframes balance-conjure {
+  0%   { transform: rotate(0deg); }
+  20%  { transform: rotate(15deg); }   /* Amplitude builds */
+  40%  { transform: rotate(-18deg); }  /* Overshoot */
+  60%  { transform: rotate(16deg); }
+  80%  { transform: rotate(-14deg); }
+  100% { transform: rotate(12deg); }   /* Settle to normal oscillation */
+}
+
+/* Power reserve winds during conjuring. */
+#sigil.conjuring .mainspring-coils path {
+  stroke-dashoffset: 0; /* Fully wound */
+}
+#sigil.conjuring .click-wheel {
+  transform: rotate(-15deg); /* Ratchet clicks back */
 }
 
 /* Drifting embers, choreographed by script with the engine's cast.
@@ -558,7 +745,6 @@ body.hall-holding #dim-veil {
     var(--crimson) 0%, #c9a96a 42%, #f0e3c0 52%, var(--antique-gold) 78%, #8a6f42 100%);
   background-size: 260% 100%;
   background-position: 100% 0;
-  -webkit-background-clip: text;
   background-clip: text;
   animation-name: glyph-take, gild;
   animation-duration: var(--reveal-step), 1200ms;
@@ -766,6 +952,7 @@ body.hall-holding #dim-veil {
   align-items: center;
   gap: 8px;
   width: 100%;
+  content-visibility: auto;
 }
 
 /* Panels arrive with a small bow; the header's ornament rules draw

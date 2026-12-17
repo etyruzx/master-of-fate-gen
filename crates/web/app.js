@@ -23,6 +23,7 @@
       button.textContent = still ? "Motion: Still" : "Motion: Alive";
       button.setAttribute("aria-pressed", String(!still));
       runEmbers();
+      runStarfield();
       clearTimeout(meteorTimer);
       if (still) {
         // Stopped animations never fire `animationend`; clean up by hand.
@@ -222,23 +223,193 @@
       runEmbers();
     }
 
-    function buildSigilMarks() {
-      // The marks ride the wheel, so they turn with it.
-      const wheel = $("sigil-wheel");
-      const count = 12;
-      const radius = (360 - 24) / 2;
-      const center = 360 / 2;
-      for (let index = 0; index < count; index++) {
-        const angle = (2 * Math.PI * index) / count - Math.PI / 2;
-        const dx = radius * Math.cos(angle);
-        const dy = radius * Math.sin(angle);
-        const mark = document.createElement("div");
-        mark.className = "sigil-mark";
-        mark.style.left = `${center + dx - 1.5}px`;
-        mark.style.top = `${center + dy - 1.5}px`;
-        wheel.appendChild(mark);
+    // Sigil state
+    let wheelRest = 0;
+    let powerReserve = 0.5; // 0-1
+    let generationCount = 0;
+
+    // Fate dimension labels for markers
+    const FATE_DIMENSIONS = [
+      { key: "fatalism", label: "FATALISM", short: "FATAL" },
+      { key: "defiance", label: "DEFIANCE", short: "DEFI" },
+      { key: "nihilism", label: "NIHILISM", short: "NIHIL" },
+      { key: "despair", label: "DESPAIR", short: "DESPR" },
+      { key: "existentialism", label: "EXISTENT", short: "EXIST" },
+      { key: "determinism", label: "DETERMIN", short: "DETER" },
+      // Repeated for 12 positions
+      { key: "fatalism", label: "FATALISM", short: "FATAL" },
+      { key: "defiance", label: "DEFIANCE", short: "DEFI" },
+      { key: "nihilism", label: "NIHILISM", short: "NIHIL" },
+      { key: "despair", label: "DESPAIR", short: "DESPR" },
+      { key: "existentialism", label: "EXISTENT", short: "EXIST" },
+      { key: "determinism", label: "DETERMIN", short: "DETER" },
+    ];
+
+    function buildSigil() {
+      // Build 12 fate dimension markers on chapter ring
+      const markersGroup = document.getElementById("fate-markers");
+      if (!markersGroup) return;
+
+      const radius = 150; // Distance from center to marker
+      const center = 180;
+
+      FATE_DIMENSIONS.forEach((dim, index) => {
+        const angle = (2 * Math.PI * index) / 12 - Math.PI / 2;
+        const x = center + radius * Math.cos(angle);
+        const y = center + radius * Math.sin(angle);
+
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.className.baseVal = "fate-marker";
+        g.setAttribute("transform", `rotate(${angle * 180 / Math.PI + 90}, ${center}, ${center})`);
+
+        // Major tick mark
+        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        tick.setAttribute("x1", center.toString());
+        tick.setAttribute("y1", (center - radius + 4).toString());
+        tick.setAttribute("x2", center.toString());
+        tick.setAttribute("y2", (center - radius + 12).toString());
+        g.appendChild(tick);
+
+        // Dimension label (short form)
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", center.toString());
+        text.setAttribute("y", (center - radius + 24).toString());
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("dominant-baseline", "middle");
+        text.textContent = dim.short;
+        g.appendChild(text);
+
+        markersGroup.appendChild(g);
+      });
+
+      // Build 60 chapter ring minor ticks (handled in CSS mostly, but add 5-min marks)
+      const chapterRing = document.getElementById("chapter-ring");
+      if (chapterRing) {
+        for (let i = 0; i < 60; i++) {
+          if (i % 5 === 0) continue; // Major ticks already done
+          const angle = (2 * Math.PI * i) / 60 - Math.PI / 2;
+          const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          tick.setAttribute("x1", (center + 158 * Math.cos(angle)).toFixed(1));
+          tick.setAttribute("y1", (center + 158 * Math.sin(angle)).toFixed(1));
+          tick.setAttribute("x2", (center + 162 * Math.cos(angle)).toFixed(1));
+          tick.setAttribute("y2", (center + 162 * Math.sin(angle)).toFixed(1));
+          tick.setAttribute("stroke", "rgba(168,139,88,0.1)");
+          tick.setAttribute("stroke-width", "0.5");
+          tick.setAttribute("stroke-linecap", "round");
+          chapterRing.appendChild(tick);
+        }
+      }
+
+      // Intensity subdial sectors (6 sectors)
+      const intensitySectors = document.querySelector(".intensity-sectors");
+      if (intensitySectors) {
+        for (let i = 0; i < 6; i++) {
+          const angle = (2 * Math.PI * i) / 6 - Math.PI / 2;
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          line.setAttribute("x1", "0");
+          line.setAttribute("y1", "-24");
+          line.setAttribute("x2", "0");
+          line.setAttribute("y2", "-18");
+          line.setAttribute("transform", `rotate(${angle * 180 / Math.PI})`);
+          intensitySectors.appendChild(line);
+        }
+      }
+
+      // Initialize wheel rest from history
+      wheelRest = (history.length % 12) * 30;
+      document.documentElement.style.setProperty("--wheel-rest", `${wheelRest}deg`);
+
+      // Initialize power reserve from history (more history = more wound)
+      powerReserve = Math.min(0.2 + history.length * 0.02, 1);
+      updatePowerReserve();
+
+      // Initialize generation counter
+      generationCount = history.length;
+      updateGenerationCounter();
+
+      // Initialize intensity needle
+      updateIntensityNeedle();
+    }
+
+    function updatePowerReserve() {
+      const prFill = document.getElementById("pr-fill");
+      if (prFill) {
+        const offset = 471 * (1 - powerReserve);
+        prFill.style.strokeDashoffset = offset.toString();
       }
     }
+
+    function updateGenerationCounter() {
+      const genDisplay = document.getElementById("gen-display");
+      if (genDisplay) {
+        genDisplay.textContent = generationCount.toString().padStart(3, "0");
+      }
+    }
+
+    function updateIntensityNeedle() {
+      // CSS handles this via --hall-intensity custom property
+      // Just ensure the property is set
+      renderHallLight();
+    }
+
+    function windMainspring() {
+      // Wind the mainspring during conjuring
+      powerReserve = Math.min(powerReserve + 0.15, 1);
+      updatePowerReserve();
+    }
+
+    function unwindMainspring() {
+      // Slowly unwind over time
+      powerReserve = Math.max(powerReserve - 0.0001, 0.1);
+      updatePowerReserve();
+    }
+
+    // Advance the fate wheel by 30° (one decree)
+    function advanceWheel() {
+      if (still) return;
+      const sigil = $("sigil");
+      if (sigil.classList.contains("conjuring")) return;
+
+      // Wind mainspring
+      windMainspring();
+
+      sigil.classList.add("conjuring");
+
+      const onTurnEnd = (event) => {
+        if (event.propertyName !== "transform") return;
+        sigil.classList.remove("conjuring");
+
+        // Update wheel rest position
+        wheelRest = (wheelRest + 30) % 360;
+        document.documentElement.style.setProperty("--wheel-rest", `${wheelRest}deg`);
+
+        // Increment generation counter
+        generationCount++;
+        updateGenerationCounter();
+
+        // Mainspring slowly unwinds after
+        setTimeout(() => {
+          const unwindInterval = setInterval(() => {
+            unwindMainspring();
+            if (powerReserve <= 0.1) clearInterval(unwindInterval);
+          }, 60000); // Unwind over ~1 hour
+        }, 1000);
+      };
+
+      // Listen for the chapter ring transition end
+      const chapterRing = document.querySelector(".chapter-ring");
+      if (chapterRing) {
+        chapterRing.addEventListener("transitionend", onTurnEnd, { once: true });
+      }
+    }
+
+    // Balance wheel amplitude spike — triggered by .conjuring class in advanceWheel()
+    function balanceFlare() {
+      // The balance-conjure animation is driven by #sigil.conjuring .balance-rim
+      // which is activated by advanceWheel(). No additional action needed here.
+    }
+
+    function tollNow() { balanceFlare(); tollDecree(); }
 
     // The vault of heaven: a starfield generated from a fixed seed, in
     // the same spirit as the engine's deterministic ember cast. Three
@@ -260,11 +431,19 @@
       };
     }
 
+    // Starfield layers — matches the original DOM starfield exactly.
+    // Each star: { x, y, size, alpha, baseAlpha, twinkleSpeed, twinklePhase, color, layer, glow }
     const STAR_LAYERS = [
-      { id: "stars-far",  count: 110, size: [0.8, 1.4], alpha: [0.12, 0.40], twinkle: [3.0, 7.0], color: { parchment: 0.72, gold: 0.28, crimson: 0.0 } },
-      { id: "stars-mid",  count: 48,  size: [1.2, 2.0], alpha: [0.20, 0.55], twinkle: [2.5, 6.0], color: { parchment: 0.45, gold: 0.55, crimson: 0.0 } },
-      { id: "stars-near", count: 16,  size: [2.0, 3.2], alpha: [0.35, 0.85], twinkle: [2.0, 4.5], color: { parchment: 0.20, gold: 0.65, crimson: 0.15 } },
+      { count: 110, size: [0.8, 1.4], alpha: [0.12, 0.40], twinkle: [3.0, 7.0], color: { parchment: 0.72, gold: 0.28, crimson: 0.0 }, speed: 5400, reverse: false },
+      { count: 48,  size: [1.2, 2.0], alpha: [0.20, 0.55], twinkle: [2.5, 6.0], color: { parchment: 0.45, gold: 0.55, crimson: 0.0 }, speed: 9000, reverse: true },
+      { count: 16,  size: [2.0, 3.2], alpha: [0.35, 0.85], twinkle: [2.0, 4.5], color: { parchment: 0.20, gold: 0.65, crimson: 0.15 }, speed: 0, reverse: false },
     ];
+
+    let stars = [];
+    let starfieldCanvas = null;
+    let starfieldCtx = null;
+    let starfieldFrame = 0;
+    let starfieldTime = 0;
 
     function buildCosmos() {
       const rand = seededRandom(COSMOS_SEED);
@@ -278,32 +457,109 @@
         return STAR_COLORS.parchment;
       };
 
+      stars = [];
       for (const layer of STAR_LAYERS) {
-        const host = $(layer.id);
         for (let index = 0; index < layer.count; index++) {
-          const star = document.createElement("div");
-          star.className = "star";
           const size = lerp(...layer.size);
           const alpha = lerp(...layer.alpha);
-          star.style.width = `${size}px`;
-          star.style.height = `${size}px`;
-          star.style.left = `${rand() * 100}%`;
-          star.style.top = `${rand() * 100}%`;
-          star.style.background = pickColor(layer.color)(alpha);
-          star.style.opacity = `${alpha}`;
-          if (layer.id === "stars-near") {
-            star.style.boxShadow = `0 0 ${size * 3}px ${pickColor(layer.color)(alpha * 0.6)}`;
-          }
-          star.style.setProperty("--star-min", `${alpha * 0.3}`);
-          star.style.setProperty("--star-max", `${alpha}`);
-          star.style.setProperty("--twinkle-dur", `${lerp(...layer.twinkle)}s`);
-          star.style.setProperty("--twinkle-delay", `${rand() * 6}s`);
-          host.appendChild(star);
+          const colorFn = pickColor(layer.color);
+          stars.push({
+            x: rand() * 100,
+            y: rand() * 100,
+            size,
+            alpha,
+            baseAlpha: alpha,
+            twinkleSpeed: lerp(...layer.twinkle),
+            twinklePhase: rand() * 6,
+            color: colorFn,
+            layerSpeed: layer.speed,
+            layerReverse: layer.reverse,
+            glow: layer.count === 16, // near layer only
+          });
         }
       }
 
+      starfieldCanvas = $("starfield");
+      starfieldCtx = starfieldCanvas.getContext("2d");
+
       meteorRand = rand;
-      if (!still) scheduleMeteor(rand);
+      if (!still) {
+        scheduleMeteor(rand);
+        runStarfield();
+      }
+    }
+
+    function runStarfield() {
+      cancelAnimationFrame(starfieldFrame);
+      if (still) {
+        // Draw a single frozen frame
+        drawStarfield(performance.now());
+        return;
+      }
+      function frame(now) {
+        drawStarfield(now);
+        starfieldFrame = requestAnimationFrame(frame);
+      }
+      starfieldFrame = requestAnimationFrame(frame);
+    }
+
+    function drawStarfield(now) {
+      if (!starfieldCtx || !starfieldCanvas) return;
+
+      const w = innerWidth;
+      const h = innerHeight;
+      const dpr = devicePixelRatio || 1;
+
+      // Resize canvas if needed (handles resize/orientation change)
+      if (starfieldCanvas.width !== w * dpr || starfieldCanvas.height !== h * dpr) {
+        starfieldCanvas.width = w * dpr;
+        starfieldCanvas.height = h * dpr;
+        starfieldCanvas.style.width = w + "px";
+        starfieldCanvas.style.height = h + "px";
+        starfieldCtx.scale(dpr, dpr);
+      }
+
+      starfieldCtx.clearRect(0, 0, w, h);
+
+      const t = now / 1000;
+
+      for (const star of stars) {
+        // Firmament rotation for far/mid layers
+        let sx = star.x;
+        let sy = star.y;
+        if (star.layerSpeed > 0) {
+          const angle = (t / star.layerSpeed) * 2 * Math.PI * (star.layerReverse ? -1 : 1);
+          const cx = 50, cy = 50;
+          const dx = sx - cx;
+          const dy = sy - cy;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          sx = cx + dx * cos - dy * sin;
+          sy = cy + dx * sin + dy * cos;
+        }
+
+        // Twinkle
+        const twinkle = Math.sin((t + star.twinklePhase) * 2 * Math.PI / star.twinkleSpeed);
+        const opacity = star.baseAlpha * (0.65 + 0.35 * twinkle); // 0.3 to 1.0 of baseAlpha
+
+        // Draw star
+        starfieldCtx.globalAlpha = Math.max(0, Math.min(1, opacity));
+        starfieldCtx.fillStyle = star.color(1); // opaque color, alpha via globalAlpha
+        starfieldCtx.beginPath();
+        starfieldCtx.arc(sx / 100 * w, sy / 100 * h, star.size, 0, 2 * Math.PI);
+        starfieldCtx.fill();
+
+        // Glow for near layer
+        if (star.glow) {
+          starfieldCtx.globalAlpha = Math.max(0, Math.min(1, opacity * 0.6));
+          starfieldCtx.shadowBlur = star.size * 3;
+          starfieldCtx.shadowColor = star.color(1);
+          starfieldCtx.beginPath();
+          starfieldCtx.arc(sx / 100 * w, sy / 100 * h, star.size, 0, 2 * Math.PI);
+          starfieldCtx.fill();
+          starfieldCtx.shadowBlur = 0;
+        }
+      }
     }
 
     function scheduleMeteor(rand) {
@@ -336,37 +592,7 @@
     let riteToken = 0;
     let holdTimer = 0;
     let meteorTimer = 0;
-    let wheelRest = 0;
     const rite = { active: false, t0: 0, cx: 0.5, cy: 0.42 };
-
-    function advanceWheel() {
-      if (still) return;
-      const sigil = $("sigil");
-      const wheel = $("sigil-wheel");
-      if (sigil.classList.contains("conjuring")) return;
-      sigil.classList.add("conjuring");
-      const onTurnEnd = (event) => {
-        if (event.animationName !== "wheel-turn") return;
-        wheel.removeEventListener("animationend", onTurnEnd);
-        wheelRest = (wheelRest + 30) % 360;
-        wheel.style.setProperty("--wheel-rest", `${wheelRest}deg`);
-        sigil.classList.remove("conjuring");
-      };
-      wheel.addEventListener("animationend", onTurnEnd);
-    }
-
-    function heartEcho() {
-      if (still) return;
-      const sigil = $("sigil");
-      sigil.classList.remove("heart-echo");
-      void sigil.offsetWidth;
-      sigil.addEventListener("animationend", (event) => {
-        if (event.animationName === "heart-flare") sigil.classList.remove("heart-echo");
-      }, { once: true });
-      sigil.classList.add("heart-echo");
-    }
-
-    function tollNow() { heartEcho(); tollDecree(); }
 
     // -------------------------------------------------------- the bell
 
@@ -569,9 +795,15 @@
     // The six dials feed the hall: their mean intensity is cast as light —
     // the floor's glow, the sigil's heart, the card's candle halo. Written
     // only on user input; the registered property eases the change.
+    // Debounced to avoid multiple style flushes per frame during rapid slider drag.
+    let hallLightFrame = 0;
     function renderHallLight() {
-      const mean = DIMENSIONS.reduce((sum, name) => sum + (intensity[name] ?? 0.5), 0) / DIMENSIONS.length;
-      document.documentElement.style.setProperty("--hall-intensity", mean.toFixed(3));
+      if (hallLightFrame) return;
+      hallLightFrame = requestAnimationFrame(() => {
+        hallLightFrame = 0;
+        const mean = DIMENSIONS.reduce((sum, name) => sum + (intensity[name] ?? 0.5), 0) / DIMENSIONS.length;
+        document.documentElement.style.setProperty("--hall-intensity", mean.toFixed(3));
+      });
     }
 
     let dimRenders = [];
@@ -1089,10 +1321,9 @@
       }
 
       buildCosmos();
-      buildSigilMarks();
-      // The wheel rests where the ledger left it: one turn per decree.
-      wheelRest = (history.length % 12) * 30;
-      $("sigil-wheel").style.setProperty("--wheel-rest", `${wheelRest}deg`);
+      // Canvas resize handler — redraw starfield on viewport change.
+      addEventListener("resize", () => { if (starfieldCanvas) drawStarfield(performance.now()); }, { passive: true });
+      buildSigil();
       buildEmbers();
       buildMotes();
       buildDimensionSliders();

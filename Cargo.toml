@@ -31,5 +31,9 @@ anyhow = "1.0"
 opt-level = 1
 
 [profile.release]
-lto = true
+lto = "fat"
 codegen-units = 1
+opt-level = "z"
+panic = "abort"
+# strip = true breaks wasm-bindgen (removes target_features section).
+# Trunk runs wasm-opt after, which handles stripping.

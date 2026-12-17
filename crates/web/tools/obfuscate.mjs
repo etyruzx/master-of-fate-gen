@@ -154,3 +154,18 @@ if (appEntry) {
 }
 
 writeFileSync(indexPath, html);
+
+// Precompression: generate .gz and .br for all text assets so hosts
+// can serve them via Accept-Encoding negotiation (no runtime compression cost).
+import { gzipSync, brotliCompressSync, constants } from "node:zlib";
+const compressible = /\.(html|js|css|wasm|json|xml|txt|svg|map)$/;
+for (const file of readdirSync(dist)) {
+  if (!compressible.test(file)) continue;
+  const path = join(dist, file);
+  const source = readFileSync(path);
+  // gzip (level 9)
+  writeFileSync(`${path}.gz`, gzipSync(source, { level: constants.Z_BEST_COMPRESSION }));
+  // brotli (quality 11, max compression)
+  writeFileSync(`${path}.br`, brotliCompressSync(source, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }));
+  console.log(`precompressed ${file} (gz: ${gzipSync(source).length}B, br: ${brotliCompressSync(source).length}B)`);
+}

@@ -9,12 +9,30 @@ const VOWELS: [char; 5] = ['a', 'e', 'i', 'o', 'u'];
 
 /// Words that begin with a vowel letter but take "a", or a consonant
 /// letter but take "an".
+///
+/// The first matching prefix wins, so more specific prefixes come first.
 const ARTICLE_EXCEPTIONS: &[(&str, &str)] = &[
-    ("uni", "a"),   // universe, union, unity
-    ("use", "a"),   // uselessness (careful: "user")
-    ("utmo", "a"),  // utmost
-    ("hour", "an"), // not used today, kept for future entries
-    ("heir", "an"), // heirloom
+    // "un" + i-/im-/id- words pronounced "un-" (before the general "uni").
+    ("unin", "an"), // unintended, uninhabited
+    ("unim", "an"), // unimaginable, unimportant
+    ("unid", "an"), // unidentified
+    // Vowel letter, but a "y" or "w" sound.
+    ("uni", "a"), // universe, union, unity
+    ("use", "a"), // useless, used, user
+    ("usu", "a"), // usual, usurp
+    ("uti", "a"), // utility
+    ("uto", "a"), // utopia
+    ("ute", "a"), // utensil, uterus
+    ("ubi", "a"), // ubiquitous
+    ("eu", "a"),  // eulogy, euphoria
+    ("one", "a"), // one-eyed
+    ("once", "a"),
+    // Silent h.
+    ("hour", "an"),
+    ("heir", "an"),
+    ("honest", "an"),
+    ("honor", "an"),
+    ("honour", "an"),
 ];
 
 /// Chooses the indefinite article for a word: "a" or "an".
@@ -111,6 +129,14 @@ mod tests {
         assert_eq!(indefinite_article("Abyss"), "an");
         assert_eq!(indefinite_article("universe"), "a");
         assert_eq!(indefinite_article("unavoidable decree"), "an");
+        assert_eq!(indefinite_article("unimaginable"), "an");
+        assert_eq!(indefinite_article("uninhabited"), "an");
+        assert_eq!(indefinite_article("unicorn"), "a");
+        assert_eq!(indefinite_article("utmost"), "an");
+        assert_eq!(indefinite_article("urn"), "an");
+        assert_eq!(indefinite_article("euphoria"), "a");
+        assert_eq!(indefinite_article("honest"), "an");
+        assert_eq!(indefinite_article("hour"), "an");
     }
 
     #[test]

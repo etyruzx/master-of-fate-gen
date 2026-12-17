@@ -17,6 +17,9 @@ dist = "dist"
 # only works when the site is served from a domain root).
 public_url = "./"
 
+# wasm-opt: -Oz (size). The trunk default "z" maps to -Oz.
+wasm_opt = "z"
+
 [serve]
 port = 8765
 open = false
