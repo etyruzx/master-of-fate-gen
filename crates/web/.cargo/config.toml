@@ -1,0 +1,10 @@
+# Cargo configuration for the web crate (wasm32 target).
+# These rustflags enable features needed for wasm-opt.
+# +bulk-memory is intentionally omitted — trunk's wasm-validator
+# doesn't support it yet, and enabling it in rustc causes validation
+# errors before wasm-opt runs.
+
+[target.wasm32-unknown-unknown]
+rustflags = [
+  "-C", "target-feature=+mutable-globals,+sign-ext",
+]
