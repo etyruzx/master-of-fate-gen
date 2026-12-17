@@ -889,6 +889,8 @@ mod tests {
             intensity: INTENSITY.get_or_init(FateIntensity::submission),
             settings: SETTINGS.get_or_init(GenerationSettings::default),
             rng,
+            used_words: Vec::new(),
+            recent_words: Vec::new(),
         }
     }
 

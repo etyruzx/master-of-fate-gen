@@ -24,8 +24,8 @@
       <div class="wisp" id="wisp-high"></div>
       <div id="sigil">
         <!-- The layered circle: binding rings, a circling incantation,
-             woven stars, the sigil core, and its orbiting virtues. Each
-             decree turns the wheel and advances the hand of fate. -->
+             woven stars, and the sigil core. Each decree turns the wheel
+             and advances the hand of fate. -->
         <svg id="sigil-svg" viewBox="0 0 360 360" width="360" height="360" aria-hidden="true">
           <defs>
             <!-- The gathered light: an aura breathing beneath the circles. -->
@@ -76,11 +76,11 @@
           </g>
 
           <!-- The ring of runes: an incantation circling the circle. -->
-          <g class="sigil-layer rune-ring">
+          <g id="rune-ring" class="sigil-layer rune-ring">
             <circle cx="180" cy="180" r="118" fill="none" stroke="rgba(168,139,88,0.3)" stroke-width="0.6"/>
             <circle cx="180" cy="180" r="96" fill="none" stroke="rgba(168,139,88,0.35)" stroke-width="0.8"/>
             <text class="runes">
-              <textPath href="#rune-path">ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ</textPath>
+              <textPath href="#rune-path" textLength="666" lengthAdjust="spacingAndGlyphs">ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ</textPath>
             </text>
           </g>
 
@@ -106,37 +106,11 @@
             <circle cx="180" cy="180" r="158" fill="none" stroke="rgba(168,139,88,0.2)" stroke-width="0.5"/>
           </g>
 
-          <!-- 12 Fate dimension markers -->
-          <g id="fate-markers" class="fate-markers"></g>
-
-          <!-- Power reserve arc (12 o'clock) -->
-          <g id="power-reserve" class="complication">
-            <path class="pr-track" d="M180,30 a150,150 0 0,1 0,1" fill="none" stroke="rgba(168,139,88,0.15)" stroke-width="6" stroke-linecap="round"/>
-            <path id="pr-fill" class="pr-fill" d="M180,30 a150,150 0 0,1 0,1" fill="none" stroke="url(#gold-highlight)" stroke-width="6" stroke-linecap="round" stroke-dasharray="471" stroke-dashoffset="471"/>
-            <text id="pr-label" x="180" y="22" text-anchor="middle" font-size="9" font-family="Georgia, serif" fill="var(--gold-faint)" font-variant="small-caps" letter-spacing="0.1em">RESERVE</text>
-          </g>
-
-          <!-- Fate intensity subdial (6 o'clock) -->
-          <g id="intensity-subdial" class="complication" transform="translate(180, 330)">
-            <circle class="subdial-bg" r="28" fill="rgba(8,7,9,0.6)" stroke="rgba(168,139,88,0.3)" stroke-width="1"/>
-            <circle class="subdial-bg" r="24" fill="none" stroke="rgba(168,139,88,0.15)" stroke-width="0.5"/>
-            <!-- 6 sector lines -->
-            <g class="intensity-sectors"></g>
-            <path id="intensity-needle" class="intensity-needle" d="M0,-2 L0,-22" fill="none" stroke="var(--crimson)" stroke-width="1.5" stroke-linecap="round" transform="rotate(-90)"/>
-            <circle class="needle-pivot" r="2.5" fill="url(#crimson-jewel)"/>
-            <text class="subdial-label" x="0" y="19" text-anchor="middle" font-size="7" font-family="Georgia, serif" fill="var(--gold-faint)" font-variant="small-caps" letter-spacing="0.08em">INTENSITY</text>
-          </g>
-
-          <!-- Generation counter (9 o'clock) -->
-          <g id="gen-counter" class="complication" transform="translate(42, 180)">
-            <rect class="counter-bg" x="-28" y="-14" width="56" height="28" rx="3" fill="rgba(8,7,9,0.7)" stroke="rgba(168,139,88,0.3)" stroke-width="1"/>
-            <rect class="counter-glass" x="-26" y="-12" width="52" height="24" rx="2" fill="rgba(143,29,50,0.1)"/>
-            <text id="gen-display" x="0" y="5" text-anchor="middle" font-size="14" font-family="'Courier New', monospace" fill="var(--antique-gold)" font-weight="600" letter-spacing="0.05em">000</text>
-            <text class="counter-label" x="0" y="28" text-anchor="middle" font-size="7" font-family="Georgia, serif" fill="var(--gold-faint)" font-variant="small-caps" letter-spacing="0.08em">DECREES</text>
-          </g>
+          <!-- The hours: twelve fixed numerals the hands read against. -->
+          <g id="hour-numerals" class="hour-numerals"></g>
 
           <!-- The heart of the circle: the sigil core, wound by each decree. -->
-          <g id="mainspring-barrel" class="gear-group" transform="translate(180, 180)">
+          <g id="mainspring-barrel" transform="translate(180, 180)">
             <circle class="core-ring" r="48" fill="none" stroke="rgba(168,139,88,0.5)" stroke-width="1.2"/>
             <circle class="core-ring-inner" r="42" fill="rgba(8,7,9,0.45)" stroke="rgba(143,29,50,0.35)" stroke-width="0.8"/>
             <!-- The wound coils: they gather light as decrees are spoken. -->
@@ -155,55 +129,15 @@
             </g>
           </g>
 
-          <!-- The orbiting virtues: lesser sigils that turn as the wheel
-               turns, each bound to its own pace. -->
-          <g id="gear-train" class="gear-group">
-            <g transform="translate(125, 145)">
-              <g id="center-wheel" class="orbit">
-                <circle class="orbit-ring" r="22" fill="none" stroke="rgba(168,139,88,0.35)" stroke-width="1" stroke-dasharray="4,6"/>
-                <circle class="orbit-core" r="7" fill="none" stroke="rgba(143,29,50,0.5)" stroke-width="1.2"/>
-                <circle class="orbit-node" r="1.8" fill="var(--crimson)"/>
-              </g>
-            </g>
-            <g transform="translate(205, 110)">
-              <g id="third-wheel" class="orbit">
-                <circle class="orbit-ring" r="16" fill="none" stroke="rgba(168,139,88,0.3)" stroke-width="0.8" stroke-dasharray="3,5"/>
-                <circle class="orbit-core" r="5" fill="none" stroke="rgba(143,29,50,0.45)" stroke-width="1"/>
-                <circle class="orbit-node" r="1.5" fill="var(--crimson)"/>
-              </g>
-            </g>
-            <g transform="translate(280, 160)">
-              <g id="fourth-wheel" class="orbit">
-                <circle class="orbit-ring" r="14" fill="none" stroke="rgba(168,139,88,0.3)" stroke-width="0.8" stroke-dasharray="2.5,4.5"/>
-                <circle class="orbit-core" r="4.5" fill="none" stroke="rgba(143,29,50,0.45)" stroke-width="1"/>
-                <circle class="orbit-node" r="1.4" fill="var(--crimson)"/>
-              </g>
-            </g>
-            <g transform="translate(245, 235)">
-              <g id="escape-wheel" class="orbit">
-                <circle class="orbit-ring" r="12" fill="none" stroke="rgba(143,29,50,0.4)" stroke-width="0.8" stroke-dasharray="2,4"/>
-                <circle class="orbit-node" r="1.6" fill="var(--crimson)"/>
-              </g>
-            </g>
-
-            <!-- The still point: the circle's heart-beat, kept apart. -->
-            <g transform="translate(180, 288)">
-              <g id="balance-wheel" class="orbit-balance">
-                <circle class="balance-rim" r="14" fill="none" stroke="rgba(58,90,140,0.7)" stroke-width="2"/>
-                <g class="balance-spokes" stroke="rgba(58,90,140,0.6)" stroke-width="1">
-                  <line x1="0" y1="-11" x2="0" y2="-4"/>
-                  <line x1="0" y1="4" x2="0" y2="11"/>
-                </g>
-                <circle class="impulse-pin" cx="11" cy="0" r="1" fill="var(--crimson)"/>
-              </g>
-            </g>
-          </g>
+          <!-- The hour inscribed between the stars: the clock's zone
+               and reading, kept by the circle itself. -->
+          <text id="clock-readout" x="180" y="264" text-anchor="middle" font-size="9" font-family="Georgia, serif" fill="var(--gold-faint)" font-variant="small-caps" letter-spacing="0.1em"></text>
 
           <!-- The hands: needles of fate drawn as burning filaments. -->
           <g id="hands" class="hands">
             <g transform="translate(180, 180)">
               <g id="fate-hand" class="hand">
-                <path class="hand-body" d="M-3,-5 L0,-104 L3,-5 L2.5,0 L-2.5,0 Z" fill="rgba(168,139,88,0.9)" filter="url(#sigil-glow)"/>
+                <path class="hand-body" d="M-3,-5 L0,-104 L3,-5 L2.5,0 L-2.5,0 Z" fill="rgba(168,139,88,0.9)"/>
                 <circle class="hand-pivot" r="5" fill="none" stroke="rgba(168,139,88,0.6)" stroke-width="1"/>
                 <circle class="hand-pivot-cap" r="2" fill="var(--crimson)"/>
               </g>
@@ -312,6 +246,7 @@
         <div class="btn-row">
           <button class="btn" id="btn-vocabulary"></button>
           <button class="btn" id="btn-sentence"></button>
+          <button class="btn" id="btn-timezone" title="Whose hour does the circle keep?"></button>
         </div>
         <button class="btn" id="btn-reset-settings">Restore the first principles</button>
         <div class="panel-footnote">every wish is remembered across the darkenings of the window</div>
@@ -320,6 +255,7 @@
   </div>
 
   <link data-trunk rel="copy-file" href="app.js" />
+  <link data-trunk rel="copy-dir" href="assets" />
   <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -12,6 +12,35 @@ use crate::vocabulary::{
 
 use super::randomizer::FateRng;
 
+/// Words the composer would rather not repeat. Repetition inside the
+/// current sentence is all but forbidden; a word used in a recent
+/// sentence is merely demoted, so a small lexicon never collapses onto
+/// a single word.
+#[derive(Debug, Default, Clone)]
+pub struct Avoid {
+    /// Words already chosen for the sentence being composed.
+    pub this_sentence: Vec<String>,
+    /// Words used in the last few sentences.
+    pub across_sentences: Vec<String>,
+}
+
+impl Avoid {
+    fn contains(&self, word: &str) -> Option<bool> {
+        if self
+            .this_sentence
+            .iter()
+            .any(|w| w.eq_ignore_ascii_case(word))
+        {
+            return Some(true);
+        }
+        Some(
+            self.across_sentences
+                .iter()
+                .any(|w| w.eq_ignore_ascii_case(word)),
+        )
+    }
+}
+
 /// Weighted, category- and connotation-aware word selection over a
 /// vocabulary database and its semantic graph.
 #[derive(Debug, Clone)]
@@ -78,49 +107,46 @@ impl Semantics {
         maximum_complexity: ComplexityLevel,
         literary: f32,
         randomness: f32,
+        avoid: &Avoid,
         rng: &mut FateRng,
     ) -> Option<VocabularyEntry> {
-        // Try categories strongest-weight first so an empty category
-        // never starves the slot if a sibling can fill it.
-        let mut ranked: Vec<(SemanticCategory, f32)> = categories
-            .iter()
-            .map(|c| (*c, self.weights.category_weight(*c)))
-            .collect();
-        ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-
-        for (category, _) in ranked {
+        // Candidates are pooled across every listed category, each
+        // carrying its category's weight — so a strong category leads
+        // without starving its siblings when it happens to be non-empty.
+        // A burst of randomness suspends the connotation bias for the
+        // whole selection, so the same profile still yields occasional
+        // wild choices.
+        let bias_active = !rng.chance(randomness * 0.5);
+        let mut weighted: Vec<(&VocabularyEntry, f32)> = Vec::new();
+        for category in categories {
+            let category_weight = self.weights.category_weight(*category);
             let candidates = self.database.matching(
                 crate::vocabulary::database::SelectionFilter::new()
-                    .in_category(category)
+                    .in_category(*category)
                     .with_part_of_speech(pos)
                     .with_maximum_complexity(maximum_complexity),
             );
-            if candidates.is_empty() {
-                continue;
+            for entry in candidates {
+                let connotation = if bias_active {
+                    self.weights.connotation_weight(entry.connotation)
+                } else {
+                    1.0
+                };
+                let rarity =
+                    1.0 + literary * 0.35 * (entry.complexity as i32 as f32 - 1.0).max(0.0);
+                // Freshness: a word already spoken this sentence is all
+                // but forbidden; a word of recent decrees is demoted.
+                let repetition = match avoid.contains(&entry.word) {
+                    Some(true) => 0.05,
+                    Some(false) => 0.35,
+                    None => 1.0,
+                };
+                weighted.push((entry, category_weight * connotation * rarity * repetition));
             }
-
-            // A burst of randomness suspends the connotation bias, so the
-            // same profile still yields occasional wild choices.
-            let bias_active = !rng.chance(randomness * 0.5);
-
-            let weighted: Vec<(&VocabularyEntry, f32)> = candidates
-                .iter()
-                .map(|entry| {
-                    let connotation = if bias_active {
-                        self.weights.connotation_weight(entry.connotation)
-                    } else {
-                        1.0
-                    };
-                    let rarity =
-                        1.0 + literary * 0.35 * (entry.complexity as i32 as f32 - 1.0).max(0.0);
-                    (*entry, connotation * rarity)
-                })
-                .collect();
-
-            let chosen = rng.weighted(&weighted)?;
-            return Some((*chosen).clone());
         }
-        None
+
+        let chosen = rng.weighted(&weighted)?;
+        Some((*chosen).clone())
     }
 
     /// A database-known synonym of `word` via the semantic graph, if any.
@@ -167,6 +193,7 @@ mod tests {
                     ComplexityLevel::Arcane,
                     0.5,
                     0.2,
+                    &Avoid::default(),
                     &mut rng,
                 )
                 .expect("curated lexicon has fate/time nouns");
@@ -191,6 +218,7 @@ mod tests {
                     ComplexityLevel::Moderate,
                     0.0,
                     0.0,
+                    &Avoid::default(),
                     &mut rng,
                 )
                 .unwrap();
@@ -234,6 +262,7 @@ mod tests {
                     ComplexityLevel::Arcane,
                     0.0,
                     0.0,
+                    &Avoid::default(),
                     &mut rng,
                 )
                 .unwrap();

@@ -135,10 +135,15 @@ pub struct GenerationEngine {
     rng: FateRng,
     /// Recently used templates, so consecutive sentences vary structurally.
     recent_templates: VecDeque<&'static str>,
+    /// Words spoken in recent decrees, so consecutive sentences vary
+    /// in vocabulary as well as in structure.
+    recent_words: VecDeque<String>,
 }
 
 /// How many recent template names are remembered to avoid repetition.
 const RECENT_MEMORY: usize = 4;
+/// How many recently spoken words are demoted during selection.
+const RECENT_WORD_MEMORY: usize = 12;
 
 impl GenerationEngine {
     /// Builds an engine from explicit parts.
@@ -154,6 +159,7 @@ impl GenerationEngine {
             settings,
             rng,
             recent_templates: VecDeque::new(),
+            recent_words: VecDeque::new(),
         };
         engine.settings.clamp();
         engine.semantics.refresh_weights(&engine.intensity);
@@ -261,9 +267,21 @@ impl GenerationEngine {
                 intensity: &self.intensity,
                 settings: &self.settings,
                 rng,
+                used_words: Vec::new(),
+                recent_words: self.recent_words.iter().cloned().collect(),
             };
             let tokens = (template.build)(&mut context);
-            ComposedSentence::new(tokens, chosen_style, template.name, self.intensity.clone())
+            let composed =
+                ComposedSentence::new(tokens, chosen_style, template.name, self.intensity.clone());
+            // Whatever this sentence said, the next few decrees would
+            // rather say something else.
+            for word in context.used_words {
+                self.recent_words.push_back(word);
+            }
+            while self.recent_words.len() > RECENT_WORD_MEMORY {
+                self.recent_words.pop_front();
+            }
+            composed
         };
 
         self.remember_template(template.name);

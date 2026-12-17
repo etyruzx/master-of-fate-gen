@@ -24,11 +24,12 @@
       button.setAttribute("aria-pressed", String(!still));
       runEmbers();
       runStarfield();
+      runClock();
       clearTimeout(meteorTimer);
       if (still) {
         // Stopped animations never fire `animationend`; clean up by hand.
         for (const meteor of document.querySelectorAll(".meteor")) meteor.remove();
-        $("sigil").classList.remove("conjuring", "heart-echo");
+        $("sigil").classList.remove("conjuring");
         document.body.classList.remove("hall-holding");
       } else if (meteorRand) {
         scheduleMeteor(meteorRand);
@@ -225,62 +226,9 @@
 
     // Sigil state
     let wheelRest = 0;
-    let powerReserve = 0.5; // 0-1
-    let generationCount = 0;
-
-    // Fate dimension labels for markers
-    const FATE_DIMENSIONS = [
-      { key: "fatalism", label: "FATALISM", short: "FATAL" },
-      { key: "defiance", label: "DEFIANCE", short: "DEFI" },
-      { key: "nihilism", label: "NIHILISM", short: "NIHIL" },
-      { key: "despair", label: "DESPAIR", short: "DESPR" },
-      { key: "existentialism", label: "EXISTENT", short: "EXIST" },
-      { key: "determinism", label: "DETERMIN", short: "DETER" },
-      // Repeated for 12 positions
-      { key: "fatalism", label: "FATALISM", short: "FATAL" },
-      { key: "defiance", label: "DEFIANCE", short: "DEFI" },
-      { key: "nihilism", label: "NIHILISM", short: "NIHIL" },
-      { key: "despair", label: "DESPAIR", short: "DESPR" },
-      { key: "existentialism", label: "EXISTENT", short: "EXIST" },
-      { key: "determinism", label: "DETERMIN", short: "DETER" },
-    ];
 
     function buildSigil() {
-      // Build 12 fate dimension markers on chapter ring
-      const markersGroup = document.getElementById("fate-markers");
-      if (!markersGroup) return;
-
-      const radius = 150; // Distance from center to marker
       const center = 180;
-
-      FATE_DIMENSIONS.forEach((dim, index) => {
-        const angle = (2 * Math.PI * index) / 12 - Math.PI / 2;
-        const x = center + radius * Math.cos(angle);
-        const y = center + radius * Math.sin(angle);
-
-        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-        g.className.baseVal = "fate-marker";
-        g.setAttribute("transform", `rotate(${angle * 180 / Math.PI + 90}, ${center}, ${center})`);
-
-        // Major tick mark
-        const tick = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        tick.setAttribute("x1", center.toString());
-        tick.setAttribute("y1", (center - radius + 4).toString());
-        tick.setAttribute("x2", center.toString());
-        tick.setAttribute("y2", (center - radius + 12).toString());
-        g.appendChild(tick);
-
-        // Dimension label (short form)
-        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        text.setAttribute("x", center.toString());
-        text.setAttribute("y", (center - radius + 24).toString());
-        text.setAttribute("text-anchor", "middle");
-        text.setAttribute("dominant-baseline", "middle");
-        text.textContent = dim.short;
-        g.appendChild(text);
-
-        markersGroup.appendChild(g);
-      });
 
       // Build 60 chapter ring minor ticks (handled in CSS mostly, but add 5-min marks)
       const chapterRing = document.getElementById("chapter-ring");
@@ -300,68 +248,26 @@
         }
       }
 
-      // Intensity subdial sectors (6 sectors)
-      const intensitySectors = document.querySelector(".intensity-sectors");
-      if (intensitySectors) {
-        for (let i = 0; i < 6; i++) {
-          const angle = (2 * Math.PI * i) / 6 - Math.PI / 2;
-          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-          line.setAttribute("x1", "0");
-          line.setAttribute("y1", "-24");
-          line.setAttribute("x2", "0");
-          line.setAttribute("y2", "-18");
-          line.setAttribute("transform", `rotate(${angle * 180 / Math.PI})`);
-          intensitySectors.appendChild(line);
-        }
+      // The hours: twelve Roman numerals in the band between the fate
+      // ticks and the chapter ring. They are drawn fixed — never riding
+      // the turning wheel — so the hands can be read against them.
+      const numeralsGroup = document.getElementById("hour-numerals");
+      if (numeralsGroup) {
+        const NUMERALS = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+        NUMERALS.forEach((numeral, index) => {
+          const angle = (2 * Math.PI * index) / 12;
+          const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          text.setAttribute("x", (center + 151 * Math.sin(angle)).toFixed(1));
+          text.setAttribute("y", (center - 151 * Math.cos(angle) + 3).toFixed(1));
+          text.setAttribute("text-anchor", "middle");
+          text.textContent = numeral;
+          numeralsGroup.appendChild(text);
+        });
       }
 
       // Initialize wheel rest from history
       wheelRest = (history.length % 12) * 30;
       document.documentElement.style.setProperty("--wheel-rest", `${wheelRest}deg`);
-
-      // Initialize power reserve from history (more history = more wound)
-      powerReserve = Math.min(0.2 + history.length * 0.02, 1);
-      updatePowerReserve();
-
-      // Initialize generation counter
-      generationCount = history.length;
-      updateGenerationCounter();
-
-      // Initialize intensity needle
-      updateIntensityNeedle();
-    }
-
-    function updatePowerReserve() {
-      const prFill = document.getElementById("pr-fill");
-      if (prFill) {
-        const offset = 471 * (1 - powerReserve);
-        prFill.style.strokeDashoffset = offset.toString();
-      }
-    }
-
-    function updateGenerationCounter() {
-      const genDisplay = document.getElementById("gen-display");
-      if (genDisplay) {
-        genDisplay.textContent = generationCount.toString().padStart(3, "0");
-      }
-    }
-
-    function updateIntensityNeedle() {
-      // CSS handles this via --hall-intensity custom property
-      // Just ensure the property is set
-      renderHallLight();
-    }
-
-    function windMainspring() {
-      // Wind the mainspring during conjuring
-      powerReserve = Math.min(powerReserve + 0.15, 1);
-      updatePowerReserve();
-    }
-
-    function unwindMainspring() {
-      // Slowly unwind over time
-      powerReserve = Math.max(powerReserve - 0.0001, 0.1);
-      updatePowerReserve();
     }
 
     // Advance the fate wheel by 30° (one decree)
@@ -369,9 +275,6 @@
       if (still) return;
       const sigil = $("sigil");
       if (sigil.classList.contains("conjuring")) return;
-
-      // Wind mainspring
-      windMainspring();
 
       sigil.classList.add("conjuring");
 
@@ -382,18 +285,6 @@
         // Update wheel rest position
         wheelRest = (wheelRest + 30) % 360;
         document.documentElement.style.setProperty("--wheel-rest", `${wheelRest}deg`);
-
-        // Increment generation counter
-        generationCount++;
-        updateGenerationCounter();
-
-        // Mainspring slowly unwinds after
-        setTimeout(() => {
-          const unwindInterval = setInterval(() => {
-            unwindMainspring();
-            if (powerReserve <= 0.1) clearInterval(unwindInterval);
-          }, 60000); // Unwind over ~1 hour
-        }, 1000);
       };
 
       // Listen for the chapter ring transition end
@@ -403,13 +294,165 @@
       }
     }
 
-    // Balance wheel amplitude spike — triggered by .conjuring class in advanceWheel()
-    function balanceFlare() {
-      // The balance-conjure animation is driven by #sigil.conjuring .balance-rim
-      // which is activated by advanceWheel(). No additional action needed here.
+    function tollNow() { tollDecree(); }
+
+    // -------------------------------------------------------- the clock
+
+    // The sigil keeps real time. The hands are driven by script — a
+    // smooth sweep while the hall is alive, a step each second when
+    // stilled — and the hour they keep is the visitor's to choose.
+    // The reading is inscribed between the stars, zone and all.
+    const ZONES = [
+      { id: null, label: "Local" },
+      { id: "UTC", label: "UTC" },
+      { id: "America/New_York", label: "New York" },
+      { id: "America/Chicago", label: "Chicago" },
+      { id: "America/Los_Angeles", label: "Los Angeles" },
+      { id: "Europe/London", label: "London" },
+      { id: "Europe/Paris", label: "Paris" },
+      { id: "Asia/Dubai", label: "Dubai" },
+      { id: "Asia/Tokyo", label: "Tokyo" },
+      { id: "Asia/Shanghai", label: "Shanghai" },
+      { id: "Australia/Sydney", label: "Sydney" },
+    ];
+
+    let clockZoneIndex = 0;
+    let clockFrame = 0;
+    let clockTimer = 0;
+    let lastReadout = "";
+
+    const formatterCache = new Map();
+    function zoneFormatter(zoneId) {
+      const key = zoneId ?? "local";
+      if (!formatterCache.has(key)) {
+        let formatter = null;
+        try {
+          formatter = new Intl.DateTimeFormat("en-GB", {
+            timeZone: zoneId ?? undefined,
+            hour: "numeric", minute: "numeric", second: "numeric", hour12: false,
+          });
+        } catch { /* an unknown zone falls back to local reading */ }
+        formatterCache.set(key, formatter);
+      }
+      return formatterCache.get(key);
     }
 
-    function tollNow() { balanceFlare(); tollDecree(); }
+    // Parts are recomputed only when the second turns; the sweep is
+    // interpolated from the milliseconds between.
+    let cachedParts = null;
+    let cachedSecondKey = -1;
+    function zoneTimeParts(epochMs) {
+      const key = Math.floor(epochMs / 1000);
+      if (key !== cachedSecondKey || !cachedParts) {
+        const date = new Date(epochMs);
+        const formatter = zoneFormatter(ZONES[clockZoneIndex].id);
+        if (formatter) {
+          const parts = Object.fromEntries(
+            formatter.formatToParts(date).map((p) => [p.type, p.value]),
+          );
+          cachedParts = {
+            h: Number(parts.hour) % 24,
+            m: Number(parts.minute),
+            s: Number(parts.second),
+          };
+        } else {
+          cachedParts = { h: date.getHours(), m: date.getMinutes(), s: date.getSeconds() };
+        }
+        cachedSecondKey = key;
+      }
+      return cachedParts;
+    }
+
+    function setHands(epochMs) {
+      const fate = $("fate-hand");
+      const minute = $("minute-hand");
+      const second = $("second-hand");
+      if (!fate || !minute || !second) return;
+      const { h, m, s } = zoneTimeParts(epochMs);
+      const smooth = still ? 0 : (epochMs % 1000);
+      const hourDeg = ((h % 12) + m / 60 + s / 3600) * 30;
+      const minuteDeg = (m + s / 60 + smooth / 60000) * 6;
+      const secondDeg = (s + smooth / 1000) * 6;
+      fate.style.transform = `rotate(${hourDeg}deg)`;
+      minute.style.transform = `rotate(${minuteDeg}deg)`;
+      second.style.transform = `rotate(${secondDeg}deg)`;
+    }
+
+    function updateClockReadout(epochMs = Date.now()) {
+      const { h, m } = zoneTimeParts(epochMs);
+      const text = `${ZONES[clockZoneIndex].label} · ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      if (text !== lastReadout) {
+        lastReadout = text;
+        const el = $("clock-readout");
+        if (el) el.textContent = text;
+      }
+    }
+
+    function tickClockFrame(ts) {
+      const now = Date.now();
+      setHands(now);
+      updateClockReadout(now);
+      turnRunes(ts ?? now);
+      clockFrame = requestAnimationFrame(tickClockFrame);
+    }
+
+    function runClock() {
+      cancelAnimationFrame(clockFrame);
+      clearInterval(clockTimer);
+      if (still) {
+        // The hall is stilled: the clock still keeps time, but steps
+        // once a second instead of sweeping.
+        setHands(Date.now());
+        updateClockReadout();
+        clockTimer = setInterval(() => {
+          setHands(Date.now());
+          updateClockReadout();
+        }, 1000);
+      } else {
+        clockFrame = requestAnimationFrame(tickClockFrame);
+      }
+    }
+
+    // --------------------------------------------- the turning incantation
+    // The rune ring keeps a velocity rather than a CSS keyframe, so its
+    // speed can ease: a slow drift while the hall rests, quickening while
+    // a fate is woven (#sigil.conjuring), settling back when the decree
+    // lands. Stilled halls freeze the ring where it stands.
+    const RUNE_SLOW = 360 / 140; // deg/s — the drift of a resting hall
+    const RUNE_FAST = 30;        // deg/s — a full turn each 12s while conjuring
+    let runeAngle = 0;
+    let runeVel = RUNE_SLOW;
+    let runeLastTs = 0;
+
+    function turnRunes(ts) {
+      const ring = $("rune-ring");
+      if (!ring) return;
+      const dt = Math.min((ts - runeLastTs) / 1000, 0.1); // tab switches jump
+      runeLastTs = ts;
+      const conjuring = $("sigil").classList.contains("conjuring");
+      const target = conjuring ? RUNE_FAST : RUNE_SLOW;
+      // The incantation gathers quickly, and lets go slowly.
+      const tau = target > runeVel ? 250 : 1200;
+      runeVel += (target - runeVel) * (1 - Math.exp(-(dt * 1000) / tau));
+      runeAngle = (runeAngle + runeVel * dt) % 360;
+      ring.style.transform = `rotate(${runeAngle}deg)`;
+    }
+
+    function updateClockButton() {
+      const button = $("btn-timezone");
+      if (button) button.textContent = `Timezone: ${ZONES[clockZoneIndex].label}`;
+    }
+
+    function cycleTimezone() {
+      clockZoneIndex = (clockZoneIndex + 1) % ZONES.length;
+      cachedSecondKey = -1; // the cached reading belongs to the old zone
+      savePrefs();
+      updateClockButton();
+      const now = Date.now();
+      setHands(now);
+      updateClockReadout(now);
+      tick(660, 0.018, 0.12);
+    }
 
     // The vault of heaven: a starfield generated from a fixed seed, in
     // the same spirit as the engine's deterministic ember cast. Three
@@ -417,10 +460,13 @@
     // rare crimson omen — plus one thread of fate crossing the sky
     // every so often. Stilled for those who prefer reduced motion.
     const COSMOS_SEED = 0x5eedc05;
+    // Colors as rgb triples: fill styles are baked into strings once at
+    // build time (never per frame), and the glow sprites are tinted
+    // from the same triples.
     const STAR_COLORS = {
-      parchment: (a) => `rgba(216, 208, 203, ${a})`,
-      gold: (a) => `rgba(168, 139, 88, ${a})`,
-      crimson: (a) => `rgba(143, 29, 50, ${a})`,
+      parchment: "216, 208, 203",
+      gold: "168, 139, 88",
+      crimson: "143, 29, 50",
     };
 
     function seededRandom(seed) {
@@ -443,7 +489,26 @@
     let starfieldCanvas = null;
     let starfieldCtx = null;
     let starfieldFrame = 0;
-    let starfieldTime = 0;
+    // Pre-rendered radial-gradient glows (one tint per star color). The
+    // near layer's halo used to be canvas shadowBlur — the slowest op in
+    // the 2D arsenal — redrawn sixteen times a frame; a sprite blit is
+    // near-free by comparison.
+    const glowSprites = {};
+
+    function buildGlowSprites() {
+      for (const [name, rgb] of Object.entries(STAR_COLORS)) {
+        const sprite = document.createElement("canvas");
+        sprite.width = sprite.height = 64;
+        const g = sprite.getContext("2d");
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, `rgba(${rgb}, 0.85)`);
+        grad.addColorStop(0.35, `rgba(${rgb}, 0.28)`);
+        grad.addColorStop(1, `rgba(${rgb}, 0)`);
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+        glowSprites[name] = sprite;
+      }
+    }
 
     function buildCosmos() {
       const rand = seededRandom(COSMOS_SEED);
@@ -452,33 +517,33 @@
         let roll = rand();
         for (const [name, weight] of Object.entries(weights)) {
           roll -= weight;
-          if (roll < 0) return STAR_COLORS[name];
+          if (roll < 0) return name;
         }
-        return STAR_COLORS.parchment;
+        return "parchment";
       };
 
       stars = [];
-      for (const layer of STAR_LAYERS) {
+      STAR_LAYERS.forEach((layer, layerIndex) => {
         for (let index = 0; index < layer.count; index++) {
           const size = lerp(...layer.size);
           const alpha = lerp(...layer.alpha);
-          const colorFn = pickColor(layer.color);
+          const colorName = pickColor(layer.color);
           stars.push({
             x: rand() * 100,
             y: rand() * 100,
             size,
-            alpha,
             baseAlpha: alpha,
             twinkleSpeed: lerp(...layer.twinkle),
             twinklePhase: rand() * 6,
-            color: colorFn,
-            layerSpeed: layer.speed,
-            layerReverse: layer.reverse,
-            glow: layer.count === 16, // near layer only
+            fill: `rgba(${STAR_COLORS[colorName]}, 1)`,
+            colorName,
+            layer: layerIndex,
+            glow: layerIndex === STAR_LAYERS.length - 1, // near layer only
           });
         }
-      }
+      });
 
+      buildGlowSprites();
       starfieldCanvas = $("starfield");
       starfieldCtx = starfieldCanvas.getContext("2d");
 
@@ -522,43 +587,52 @@
       starfieldCtx.clearRect(0, 0, w, h);
 
       const t = now / 1000;
+      const tau = Math.PI * 2;
+
+      // Every star in a layer turns by the same angle, so the rotation
+      // trig is computed once per layer — stars are stored layer-ordered,
+      // and a new layer announces itself.
+      let cos = 1;
+      let sin = 0;
+      let currentLayer = -1;
 
       for (const star of stars) {
-        // Firmament rotation for far/mid layers
-        let sx = star.x;
-        let sy = star.y;
-        if (star.layerSpeed > 0) {
-          const angle = (t / star.layerSpeed) * 2 * Math.PI * (star.layerReverse ? -1 : 1);
-          const cx = 50, cy = 50;
-          const dx = sx - cx;
-          const dy = sy - cy;
-          const cos = Math.cos(angle);
-          const sin = Math.sin(angle);
-          sx = cx + dx * cos - dy * sin;
-          sy = cy + dx * sin + dy * cos;
+        if (star.layer !== currentLayer) {
+          currentLayer = star.layer;
+          const layer = STAR_LAYERS[currentLayer];
+          if (layer.speed > 0) {
+            const angle = (t / layer.speed) * tau * (layer.reverse ? -1 : 1);
+            cos = Math.cos(angle);
+            sin = Math.sin(angle);
+          } else {
+            cos = 1;
+            sin = 0;
+          }
         }
 
+        // Firmament rotation (no-op for the still near layer)
+        const dx = star.x - 50;
+        const dy = star.y - 50;
+        const sx = (50 + dx * cos - dy * sin) / 100 * w;
+        const sy = (50 + dx * sin + dy * cos) / 100 * h;
+
         // Twinkle
-        const twinkle = Math.sin((t + star.twinklePhase) * 2 * Math.PI / star.twinkleSpeed);
+        const twinkle = Math.sin((t + star.twinklePhase) * tau / star.twinkleSpeed);
         const opacity = star.baseAlpha * (0.65 + 0.35 * twinkle); // 0.3 to 1.0 of baseAlpha
+
+        // Glow for near layer — a sprite blit beneath the point.
+        if (star.glow) {
+          starfieldCtx.globalAlpha = Math.max(0, Math.min(1, opacity * 0.6));
+          const d = star.size * 8;
+          starfieldCtx.drawImage(glowSprites[star.colorName], sx - d / 2, sy - d / 2, d, d);
+        }
 
         // Draw star
         starfieldCtx.globalAlpha = Math.max(0, Math.min(1, opacity));
-        starfieldCtx.fillStyle = star.color(1); // opaque color, alpha via globalAlpha
+        starfieldCtx.fillStyle = star.fill;
         starfieldCtx.beginPath();
-        starfieldCtx.arc(sx / 100 * w, sy / 100 * h, star.size, 0, 2 * Math.PI);
+        starfieldCtx.arc(sx, sy, star.size, 0, tau);
         starfieldCtx.fill();
-
-        // Glow for near layer
-        if (star.glow) {
-          starfieldCtx.globalAlpha = Math.max(0, Math.min(1, opacity * 0.6));
-          starfieldCtx.shadowBlur = star.size * 3;
-          starfieldCtx.shadowColor = star.color(1);
-          starfieldCtx.beginPath();
-          starfieldCtx.arc(sx / 100 * w, sy / 100 * h, star.size, 0, 2 * Math.PI);
-          starfieldCtx.fill();
-          starfieldCtx.shadowBlur = 0;
-        }
       }
     }
 
@@ -602,6 +676,10 @@
     // once — a low bell struck at the moment the inscription lands.
     let soundOn = false;
     let audioCtx = null;
+    // The recorded bell (assets/bell.mp3), decoded once. Null = not yet
+    // fetched; false = fetch/decode failed, fall back to the struck
+    // synthesis below.
+    let bellBuffer = null;
 
     function ensureAudio() {
       if (!soundOn) return null;
@@ -614,9 +692,38 @@
       }
     }
 
+    function loadBell(ctx) {
+      if (bellBuffer !== null) return Promise.resolve(bellBuffer);
+      return fetch("assets/bell.mp3")
+        .then((res) => {
+          if (!res.ok) throw new Error(`bell fetch ${res.status}`);
+          return res.arrayBuffer();
+        })
+        .then((bytes) => ctx.decodeAudioData(bytes))
+        .then((buffer) => { bellBuffer = buffer; return buffer; })
+        .catch(() => { bellBuffer = false; return false; });
+    }
+
     function tollDecree() {
       const ctx = ensureAudio();
       if (!ctx || ctx.state !== "running") return;
+      loadBell(ctx).then((buffer) => {
+        if (buffer) {
+          // The recorded bell, struck once.
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          const gain = ctx.createGain();
+          gain.gain.value = 0.55;
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start();
+        } else {
+          tollSynth(ctx);
+        }
+      });
+    }
+
+    function tollSynth(ctx) {
       const t0 = ctx.currentTime;
       const master = ctx.createGain();
       master.gain.setValueAtTime(0.0001, t0);
@@ -673,8 +780,13 @@
         button.textContent = soundOn ? "The Bell: Tolled" : "The Bell: Silent";
         button.setAttribute("aria-pressed", String(soundOn));
         if (soundOn) {
-          ensureAudio();
-          tick(880, 0.02, 0.25);
+          const ctx = ensureAudio();
+          if (ctx) {
+            tick(880, 0.02, 0.25);
+            // Fetch and decode the recorded bell now, so the first
+            // decree tolls without waiting on the network.
+            loadBell(ctx);
+          }
         }
       });
       // A remembered wish for sound is honored at the first touch — the
@@ -1283,7 +1395,7 @@
 
     // Mirrors `save_preferences`: the standing wishes survive the session.
     function savePrefs() {
-      save(PREFS_KEY, { intensity, currentStyle, settings, sound: soundOn, motion: motionChoice });
+      save(PREFS_KEY, { intensity, currentStyle, settings, sound: soundOn, motion: motionChoice, timezone: clockZoneIndex });
     }
 
     // ------------------------------------------------------------ boot
@@ -1299,6 +1411,20 @@
         settings = prefs.settings ?? null;
       }
       if (!settings) settings = oracle.settings();
+      // The remembered timezone is restored, and the hands sweep from
+      // midnight to the hour on first paint.
+      clockZoneIndex = Number.isInteger(prefs?.timezone) && prefs.timezone >= 0 && prefs.timezone < ZONES.length
+        ? prefs.timezone
+        : 0;
+      updateClockButton();
+      for (const id of ["fate-hand", "minute-hand", "second-hand"]) {
+        $(id)?.classList.add("clock-settling");
+      }
+      setTimeout(() => {
+        for (const id of ["fate-hand", "minute-hand", "second-hand"]) {
+          $(id)?.classList.remove("clock-settling");
+        }
+      }, 1400);
       // The bell's wish is remembered, but only honored at first touch.
       soundOn = prefs?.sound === true;
       wireBell();
@@ -1399,7 +1525,7 @@
       $("btn-vocabulary").addEventListener("click", cycleVocabulary);
       $("btn-sentence").addEventListener("click", cycleSentence);
       $("btn-reset-settings").addEventListener("click", resetSettings);
+      $("btn-timezone").addEventListener("click", cycleTimezone);
     }
 
     boot();
-  

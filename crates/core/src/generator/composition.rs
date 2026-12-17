@@ -146,6 +146,10 @@ pub struct CompositionContext<'a> {
     pub intensity: &'a FateIntensity,
     pub settings: &'a GenerationSettings,
     pub rng: &'a mut FateRng,
+    /// Words already chosen for the sentence now being composed.
+    pub used_words: Vec<String>,
+    /// Words spoken in the last few decrees, cloned from the engine.
+    pub recent_words: Vec<String>,
 }
 
 impl CompositionContext<'_> {
@@ -160,6 +164,18 @@ impl CompositionContext<'_> {
     /// True when a metaphorical flourish should be attempted.
     pub fn metaphor_chance(&mut self) -> bool {
         self.rng.chance(self.settings.metaphorical_intensity * 0.5)
+    }
+
+    /// The avoidance memory as the semantics layer reads it.
+    fn avoid(&self) -> super::semantics::Avoid {
+        super::semantics::Avoid {
+            this_sentence: self.used_words.clone(),
+            across_sentences: self.recent_words.clone(),
+        }
+    }
+
+    fn remember(&mut self, word: &str) {
+        self.used_words.push(word.to_string());
     }
 }
 
@@ -258,23 +274,34 @@ impl Phrase {
         Token::new(",", GrammaticalRole::Punctuation)
     }
 
-    /// Picks a noun from the given categories, with fallback.
+    /// Picks a noun from the given categories, with fallback. The word
+    /// is remembered so it is not drawn twice into one sentence.
     pub fn noun(
         ctx: &mut CompositionContext,
         categories: &[SemanticCategory],
         role: GrammaticalRole,
     ) -> Token {
-        ctx.semantics
-            .pick(
-                categories,
-                PartOfSpeech::Noun,
-                ctx.settings.vocabulary_complexity,
-                ctx.settings.literary_complexity,
-                ctx.settings.randomness,
-                ctx.rng,
-            )
-            .map(|entry| Token::emphasized(entry.word, role))
-            .unwrap_or_else(|| Token::emphasized(fallback_word(ctx, FALLBACK_NOUNS), role))
+        let avoid = ctx.avoid();
+        let picked = ctx.semantics.pick(
+            categories,
+            PartOfSpeech::Noun,
+            ctx.settings.vocabulary_complexity,
+            ctx.settings.literary_complexity,
+            ctx.settings.randomness,
+            &avoid,
+            ctx.rng,
+        );
+        match picked {
+            Some(entry) => {
+                ctx.remember(&entry.word);
+                Token::emphasized(entry.word, role)
+            }
+            None => {
+                let word = fallback_word(ctx, FALLBACK_NOUNS);
+                ctx.remember(&word);
+                Token::emphasized(word, role)
+            }
+        }
     }
 
     /// Picks an adjective from the given categories, with fallback.
@@ -287,24 +314,28 @@ impl Phrase {
         if !ctx.rng.chance(probability) {
             return None;
         }
-        Some(
-            ctx.semantics
-                .pick(
-                    categories,
-                    PartOfSpeech::Adjective,
-                    ctx.settings.vocabulary_complexity,
-                    ctx.settings.literary_complexity,
-                    ctx.settings.randomness,
-                    ctx.rng,
-                )
-                .map(|entry| Token::emphasized(entry.word, GrammaticalRole::Modifier))
-                .unwrap_or_else(|| {
-                    Token::emphasized(
-                        fallback_word(ctx, FALLBACK_ADJECTIVES),
-                        GrammaticalRole::Modifier,
-                    )
-                }),
-        )
+        let avoid = ctx.avoid();
+        let picked = ctx.semantics.pick(
+            categories,
+            PartOfSpeech::Adjective,
+            ctx.settings.vocabulary_complexity,
+            ctx.settings.literary_complexity,
+            ctx.settings.randomness,
+            &avoid,
+            ctx.rng,
+        );
+        let token = match picked {
+            Some(entry) => {
+                ctx.remember(&entry.word);
+                Token::emphasized(entry.word, GrammaticalRole::Modifier)
+            }
+            None => {
+                let word = fallback_word(ctx, FALLBACK_ADJECTIVES);
+                ctx.remember(&word);
+                Token::emphasized(word, GrammaticalRole::Modifier)
+            }
+        };
+        Some(token)
     }
 
     /// A full noun phrase: `[article] [adjective] noun`, all with roles.
@@ -319,13 +350,19 @@ impl Phrase {
         let mut tokens = Vec::with_capacity(3);
 
         let noun = Self::noun(ctx, noun_categories, role);
-        let article_word = match article {
-            ArticleKind::Indefinite => indefinite_article(&noun.text),
-            ArticleKind::Definite => "the",
+        let adjective = Self::adjective(ctx, adjective_categories, adjective_probability);
+
+        // The indefinite article agrees with the word it directly
+        // introduces — the adjective, when there is one, not the noun
+        // ("a forsaken abyss", never "an forsaken abyss").
+        let article_word = match (article, adjective.as_ref()) {
+            (ArticleKind::Indefinite, Some(adjective)) => indefinite_article(&adjective.text),
+            (ArticleKind::Indefinite, None) => indefinite_article(&noun.text),
+            (ArticleKind::Definite, _) => "the",
         };
         tokens.push(Token::new(article_word, GrammaticalRole::Determiner));
 
-        if let Some(adjective) = Self::adjective(ctx, adjective_categories, adjective_probability) {
+        if let Some(adjective) = adjective {
             tokens.push(adjective);
         }
         tokens.push(noun);
@@ -434,6 +471,8 @@ mod tests {
             intensity: INTENSITY.get_or_init(FateIntensity::submission),
             settings: SETTINGS.get_or_init(GenerationSettings::default),
             rng,
+            used_words: Vec::new(),
+            recent_words: Vec::new(),
         }
     }
 
@@ -488,6 +527,53 @@ mod tests {
         for _ in 0..100 {
             let token = Phrase::intensity_adverb(&mut ctx);
             assert!(known.contains(&token.text.as_str()), "{}", token.text);
+        }
+    }
+
+    #[test]
+    fn indefinite_article_agrees_with_the_adjective_it_introduces() {
+        let mut rng = FateRng::with_seed(12);
+        let mut ctx = context(&mut rng);
+        for _ in 0..40 {
+            let tokens = Phrase::noun_phrase(
+                &mut ctx,
+                ArticleKind::Indefinite,
+                GrammaticalRole::Object,
+                &[SemanticCategory::Fate, SemanticCategory::Gothic],
+                &[SemanticCategory::Fate, SemanticCategory::Existence],
+                1.0, // always an adjective, so the bug cannot hide
+            );
+            let article = tokens[0].text.as_str();
+            let follower = tokens[1].text.to_lowercase();
+            let expected = super::super::grammar::indefinite_article(&follower);
+            assert_eq!(
+                article, expected,
+                "article {} before {} (tokens: {:?})",
+                article,
+                follower,
+                tokens.iter().map(|t| t.text.as_str()).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    fn a_noun_is_never_drawn_twice_into_one_sentence() {
+        let mut rng = FateRng::with_seed(17);
+        let mut ctx = context(&mut rng);
+        // Three draws from overlapping categories, as a template would.
+        let categories = &[
+            SemanticCategory::Fate,
+            SemanticCategory::Existence,
+            SemanticCategory::Time,
+        ];
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..3 {
+            let token = Phrase::noun(&mut ctx, categories, GrammaticalRole::Object);
+            assert!(
+                seen.insert(token.text.to_lowercase()),
+                "the word {} was drawn twice into one sentence",
+                token.text
+            );
         }
     }
 }
